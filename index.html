@@ -2521,7 +2521,156 @@
         syncAll();
         if (!st.chatUid && !st.activeGroupId) syncInbox();
       }
-    }, 15000);
+    }, 15000);    // =========================================================================
+    // AUTO-RECOVER OLD SESSION + SMART PHONE/ID LOGIN (09 / +959 / PPW-ID)
+    // =========================================================================
+    (function () {
+      function normPhone(v) {
+        let d = String(v || "").replace(/\D/g, "");
+        if (d.startsWith("959")) d = d.slice(3);
+        else if (d.startsWith("09")) d = d.slice(2);
+        else if (d.startsWith("9") && d.length >= 8) d = d.slice(1);
+        return d;
+      }
+
+      if (!st.me || !st.me.id) {
+        if (st.me && st.me.uid) {
+          st.me.id = st.me.uid;
+          saveMe();
+        } else {
+          try {
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (!k || k === "ppw_sent_reqs" || k === "ppw_cache_posts" || k === "ppw_cache_users") continue;
+              const rawVal = localStorage.getItem(k);
+              if (!rawVal || rawVal[0] !== "{") continue;
+              const obj = JSON.parse(rawVal);
+              const uid = obj && (obj.id || obj.uid);
+              if (uid && (obj.name || obj.phone) && !obj.authorId && !obj.senderId) {
+                obj.id = uid;
+                st.me = obj;
+                saveMe();
+                break;
+              }
+            }
+          } catch (e) {}
+        }
+
+        if (st.me && st.me.id) {
+          const authEl = document.getElementById("authScreen");
+          if (authEl) authEl.classList.add("hidden");
+          bootApp();
+        }
+      }
+
+      window.submitAuth = async function () {
+        const raw = document.getElementById("authPhone").value.trim();
+        const pass = document.getElementById("authPass").value.trim();
+        const name = document.getElementById("authName").value.trim();
+        const errEl = document.getElementById("authErr");
+        const btn = document.getElementById("authSubmitBtn");
+        const showErr = (t) => { errEl.textContent = t; errEl.classList.remove("hidden"); };
+
+        if (!raw || !pass) return showErr("ဖုန်းနံပါတ်/ID နှင့် Password ထည့်ပါ");
+        btn.disabled = true;
+        btn.textContent = "ခဏစောင့်ပါ...";
+
+        try {
+          const us = (await fbGet("users").catch(() => null)) || {};
+          st.users = us;
+          const coreP = normPhone(raw);
+
+          if (st.authMode === "login") {
+            const found = us[raw] || Object.values(us).find(u => {
+              if (!u || typeof u !== "object") return false;
+              const uid = String(u.id || u.uid || "");
+              const uCoreP = normPhone(u.phone || "");
+              return (
+                uid === raw ||
+                String(u.email || "").toLowerCase() === raw.toLowerCase() ||
+                String(u.name || "").trim() === raw ||
+                (coreP.length >= 6 && uCoreP === coreP)
+              );
+            });
+
+            if (!found) {
+              btn.disabled = false;
+              btn.textContent = "ဝင်ရောက်မည်";
+              return showErr("အကောင့်မတွေ့ပါ — အောက်က 'အကောင့်ဟောင်း ပြန်ရှာရန်' ကို နှိပ်ရှာနိုင်ပါသည်");
+            }
+
+            const savedPass = String(found.password ?? found.pass ?? found.pwd ?? "");
+            if (savedPass && savedPass !== pass) {
+              btn.disabled = false;
+              btn.textContent = "ဝင်ရောက်မည်";
+              return showErr("Password မှားနေပါသည်");
+            }
+
+            if (!found.id && found.uid) found.id = found.uid;
+            st.me = found;
+          } else {
+            if (!name) {
+              btn.disabled = false;
+              btn.textContent = "ဝင်ရောက်မည်";
+              return showErr("အမည်ထည့်ပါ");
+            }
+            const dup = coreP.length >= 6 && Object.values(us).find(u => u && normPhone(u.phone || "") === coreP);
+            if (dup) {
+              setAuthMode("login");
+              btn.disabled = false;
+              btn.textContent = "ဝင်ရောက်မည်";
+              return showErr("ဒီဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသားပါ — Password ရိုက်ပြီး ဝင်ရောက်ပါ");
+            }
+            const id = "PPW-" + Math.floor(100000 + Math.random() * 900000);
+            st.me = { id, name, phone: raw, password: pass, friends: [], createdAt: Date.now() };
+            await fbPut(`users/${id}`, st.me);
+          }
+
+          saveMe();
+          document.getElementById("authScreen").classList.add("hidden");
+          bootApp();
+        } catch (e) {
+          showErr("အင်တာနက်လိုင်း ပြန်စစ်ပေးပါ");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "ဝင်ရောက်မည်";
+        }
+      };
+
+      window.openFindOldAccount = async function () {
+        const kw = prompt("သင့်အကောင့်ဟောင်း နာမည် (သို့) ဖုန်းနံပါတ် ရိုက်ထည့်ပါ —");
+        if (!kw || !kw.trim()) return;
+        const q = kw.trim().toLowerCase();
+        const qCore = normPhone(kw);
+        const us = (await fbGet("users").catch(() => null)) || st.users || {};
+        const matches = Object.values(us).filter(u =>
+          u && (u.id || u.uid) && (
+            String(u.name || "").toLowerCase().includes(q) ||
+            String(u.id || u.uid || "").toLowerCase().includes(q) ||
+            (qCore.length >= 5 && normPhone(u.phone || "").includes(qCore))
+          )
+        ).slice(0, 8);
+
+        if (!matches.length) return alert("အကောင့် မတွေ့ပါ — နာမည်အစအန ပြန်ရိုက်ကြည့်ပါ");
+        const pick = matches[0];
+        const uid = pick.id || pick.uid;
+        document.getElementById("authPhone").value = uid;
+        setAuthMode("login");
+        alert(`တွေ့ပါပြီ: ${pick.name} (${uid})\nPassword ရိုက်ပြီး 'ဝင်ရောက်မည်' နှိပ်ပါ။`);
+      };
+
+      const submitBtn = document.getElementById("authSubmitBtn");
+      if (submitBtn && !document.getElementById("btnFindOldAcc")) {
+        const helperBtn = document.createElement("button");
+        helperBtn.id = "btnFindOldAcc";
+        helperBtn.type = "button";
+        helperBtn.onclick = openFindOldAccount;
+        helperBtn.className = "w-full py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sky-400 font-bold text-xs";
+        helperBtn.textContent = "🔎 အကောင့်ဟောင်း ပြန်ရှာရန် (နာမည် / ဖုန်းနံပါတ်)";
+        submitBtn.insertAdjacentElement("afterend", helperBtn);
+      }
+    })();
+
   </script>
 </body>
 </html>
