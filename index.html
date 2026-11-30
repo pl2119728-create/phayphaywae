@@ -28,7 +28,7 @@
 </head>
 <body class="min-h-screen pb-24 select-none">
 
-  <!-- AUTH SCREEN -->
+  <!-- [UI-1] LOGIN / REGISTER SCREEN -->
   <div id="authScreen" class="hidden fixed inset-0 z-[95] bg-[#020617] flex items-center justify-center p-4 overflow-y-auto">
     <div class="w-full max-w-sm bg-[#0f172a] border border-slate-800 rounded-3xl p-6 space-y-4 shadow-2xl">
       <div class="text-center space-y-1.5">
@@ -46,11 +46,12 @@
         <input id="authPass" type="password" placeholder="Password (လျှို့ဝှက်နံပါတ်)" onkeydown="if(event.key==='Enter')submitAuth()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" />
         <div id="authErr" class="hidden text-xs text-rose-300 bg-rose-950/70 border border-rose-500/40 rounded-xl px-3 py-2.5"></div>
         <button id="authSubmitBtn" type="button" onclick="submitAuth()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">ဝင်ရောက်မည်</button>
+        <button id="btnFindOldAcc" type="button" onclick="openFindOldAccount()" class="w-full py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sky-400 font-bold text-xs">🔎 အကောင့်ဟောင်း ပြန်ရှာရန် (နာမည် / ဖုန်းနံပါတ်)</button>
       </div>
     </div>
   </div>
 
-  <!-- TOP HEADER -->
+  <!-- [UI-2] TOP HEADER BAR -->
   <header class="sticky top-0 z-30 bg-[#020617]/95 backdrop-blur border-b border-slate-800/80 px-3.5 py-2.5 flex items-center justify-between">
     <div class="flex items-center gap-2.5">
       <button type="button" onclick="openDrawerMenu()" class="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-base text-slate-200">☰</button>
@@ -68,10 +69,10 @@
     </div>
   </header>
 
-  <!-- MAIN CONTENT -->
+  <!-- [UI-3] MAIN FEED / TAB CONTAINER -->
   <main id="mainContent" class="max-w-lg mx-auto"></main>
 
-  <!-- BOTTOM NAVIGATION BAR (5 TABS WITH FRIENDS) -->
+  <!-- [UI-4] BOTTOM DOCK BAR (5 TABS: Home, Friends, +, Chat, Profile) -->
   <nav class="fixed bottom-0 inset-x-0 z-30 bg-[#0f172a]/95 backdrop-blur border-t border-slate-800 px-2 py-2">
     <div class="max-w-lg mx-auto grid grid-cols-5 items-center text-center">
       <button type="button" data-tab="home" onclick="switchTab('home')" class="dock-btn flex flex-col items-center gap-0.5 text-emerald-400">
@@ -102,16 +103,15 @@
     </div>
   </nav>
 
-  <!-- MODAL ROOT & TOAST -->
   <div id="modalRoot"></div>
   <div id="toastBox" class="fixed top-16 inset-x-0 z-[99] flex justify-center pointer-events-none px-4"></div>
 
   <script>
     // =========================================================================
-    // PHAY PHAY WAE - COMPLETE UNIFIED MASTER ENGINE (Nationwide Ready)
+    // အပိုဒ် (၁) - DATABASE CONFIG, GLOBAL STATE & AUTO-SESSION RECOVERY
     // =========================================================================
     const DB = "https://phay-phay-wae-default-rtdb.asia-southeast1.firebasedatabase.app";
-    const CATEGORIES = ["အားလုံး", "🎬 Reels", "Facebook Page", "YouTube", "TikTok", "AI & Services", "စိတ်ဝင်စားမှုများ"];
+    const CATEGORIES = ["အားလုံး", "🎬 Reels", "စိတ်ဝင်စားမှုများ", "Facebook Page", "YouTube", "TikTok", "AI & Services"];
     const REACTIONS = [
       { key: "like", icon: "👍", label: "Like" },
       { key: "love", icon: "❤️", label: "Love" },
@@ -149,15 +149,8 @@
       lastMsgHtmlSig: ""
     };
 
-    // Safe localStorage load
-    try {
-      st.me = JSON.parse(localStorage.getItem("ppw_me") || "null");
-      st.sentReqs = JSON.parse(localStorage.getItem("ppw_sent_reqs") || "{}");
-      st.soundOn = localStorage.getItem("ppw_sound") !== "0";
-    } catch (e) {}
-
     let _roomES = null, _activeStreamRid = "";
-    let _recorder = null, _recChunks = [], _recAt = 0, _recInterval = null;
+    let _recorder = null, _recChunks = [], _recAt = 0;
     let _playingAudio = null, _playingMid = null, _actx = null;
 
     function safeLS(k, val) {
@@ -165,6 +158,36 @@
     }
     const saveMe = () => safeLS("ppw_me", st.me);
     const saveSentReqs = () => safeLS("ppw_sent_reqs", st.sentReqs);
+
+    // Recover existing session from any old localStorage key so phones don't ask for new account
+    try {
+      st.me = JSON.parse(localStorage.getItem("ppw_me") || "null");
+      st.sentReqs = JSON.parse(localStorage.getItem("ppw_sent_reqs") || "{}");
+      st.soundOn = localStorage.getItem("ppw_sound") !== "0";
+
+      if (!st.me || !st.me.id) {
+        if (st.me && st.me.uid) {
+          st.me.id = st.me.uid;
+          saveMe();
+        } else {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (!k || k.startsWith("ppw_cache") || k === "ppw_sent_reqs") continue;
+            const raw = localStorage.getItem(k);
+            if (!raw || raw[0] !== "{") continue;
+            const obj = JSON.parse(raw);
+            const uid = obj && (obj.id || obj.uid);
+            if (uid && (obj.name || obj.phone) && !obj.authorId && !obj.senderId) {
+              obj.id = uid;
+              st.me = obj;
+              saveMe();
+              break;
+            }
+          }
+        }
+      }
+    } catch (e) {}
+
     function canonRid(a, b) {
       if (!a || !b) return "";
       if (String(a).startsWith("GRP_") || String(a).startsWith("ESCROW_")) return String(a);
@@ -172,7 +195,7 @@
     }
 
     // =========================================================================
-    // FIREBASE REST HELPERS
+    // အပိုဒ် (၂) - FIREBASE REST HELPERS, UTILITIES & MEDIA COMPRESSION
     // =========================================================================
     async function fbGet(path) {
       const r = await fetch(`${DB}/${path}.json`);
@@ -196,9 +219,6 @@
       return fetch(`${DB}/${path}.json`, { method: "DELETE" });
     }
 
-    // =========================================================================
-    // UTILITIES & MEDIA COMPRESSION
-    // =========================================================================
     function esc(s) {
       return String(s || "").replace(/[&<>"']/g, m => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -228,26 +248,40 @@
       b.innerHTML = `<div class="bg-slate-800 border border-emerald-500/50 text-white text-xs font-bold px-4 py-2 rounded-full shadow-2xl animate-pop">${esc(msg)}</div>`;
       setTimeout(() => { if (b) b.innerHTML = ""; }, 2500);
     }
+
+    // Support both new and legacy Firebase user field names (avatar/photo, cover/coverPhoto, blueMark/verified)
     function uInfo(uid) {
-      return (st.users && st.users[uid]) || { id: uid, name: uid || "User" };
+      const u = (st.users && st.users[uid]) || { id: uid, name: uid || "User" };
+      if (!u.id && u.uid) u.id = u.uid;
+      return u;
+    }
+    function getUserAvatar(u) {
+      if (!u) return "";
+      return u.avatar || u.photo || u.photoURL || u.img || "";
+    }
+    function getUserCover(u) {
+      if (!u) return "";
+      return u.cover || u.coverPhoto || u.banner || "";
     }
     function isAdminUser(u) {
       if (!u) return false;
       return Boolean(u.isAdmin || u.id === "pl2119728" || (u.name && u.name.includes("ပိုင်ဇော်ထက်")));
     }
     function blueBadge(u) {
-      return (u && (u.blueMark || isAdminUser(u))) ? `<span class="text-sky-400 text-xs inline-flex items-center">☑️</span>` : "";
+      return (u && (u.blueMark || u.verified || isAdminUser(u)))
+        ? `<span class="text-sky-400 text-xs inline-flex items-center">☑️</span>`
+        : "";
     }
     function avatar(u, cls = "w-10 h-10 text-sm", showOnline = false) {
+      const img = getUserAvatar(u);
       const dot = showOnline ? `<span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[#0f172a]"></span>` : "";
-      if (u && u.avatar && String(u.avatar).length > 10) {
-        return `<div class="relative shrink-0"><img src="${u.avatar}" class="${cls} rounded-full object-cover border border-slate-700" />${dot}</div>`;
+      if (img && String(img).length > 10) {
+        return `<div class="relative shrink-0"><img src="${img}" class="${cls} rounded-full object-cover border border-slate-700" />${dot}</div>`;
       }
       const ch = ((u && u.name) || "U").trim().charAt(0).toUpperCase();
       return `<div class="relative shrink-0"><div class="${cls} rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center">${esc(ch)}</div>${dot}</div>`;
     }
 
-    // Fast Client-Side Image Compressor (Ensures instant upload on mobile data)
     function compressImage(file, maxW = 1080, quality = 0.8) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -283,7 +317,6 @@
       });
     }
 
-    // Sound Effects
     function playSong(kind) {
       if (!st.soundOn) return;
       try {
@@ -326,8 +359,16 @@
     }
 
     // =========================================================================
-    // AUTHENTICATION (Phone OR User ID)
+    // အပိုဒ် (၃) - AUTHENTICATION (09 / +959 / PPW-ID / FIND OLD ACCOUNT)
     // =========================================================================
+    function normPhone(v) {
+      let d = String(v || "").replace(/\D/g, "");
+      if (d.startsWith("959")) d = d.slice(3);
+      else if (d.startsWith("09")) d = d.slice(2);
+      else if (d.startsWith("9") && d.length >= 8) d = d.slice(1);
+      return d;
+    }
+
     function setAuthMode(m) {
       st.authMode = m;
       document.getElementById("authName").classList.toggle("hidden", m !== "reg");
@@ -355,25 +396,42 @@
       try {
         const us = (await fbGet("users").catch(() => null)) || {};
         st.users = us;
-        const cleanP = raw.replace(/\D/g, "");
+        const coreP = normPhone(raw);
 
         if (st.authMode === "login") {
-          const found = us[raw] || Object.values(us).find(u =>
-            u && (u.id === raw || (cleanP && u.phone && u.phone.replace(/\D/g, "") === cleanP))
-          );
+          const found = us[raw] || Object.values(us).find(u => {
+            if (!u || typeof u !== "object") return false;
+            const uid = String(u.id || u.uid || "");
+            const uCoreP = normPhone(u.phone || "");
+            return (
+              uid === raw ||
+              String(u.email || "").toLowerCase() === raw.toLowerCase() ||
+              String(u.name || "").trim() === raw ||
+              (coreP.length >= 6 && uCoreP === coreP)
+            );
+          });
+
           if (!found) {
             btn.disabled = false; btn.textContent = "ဝင်ရောက်မည်";
-            return showErr("အကောင့်မတွေ့ပါ — User ID (သို့) ဖုန်းနံပါတ် ပြန်စစ်ပါ");
+            return showErr("အကောင့်မတွေ့ပါ — 'အကောင့်ဟောင်း ပြန်ရှာရန်' ကို နှိပ်ရှာနိုင်ပါသည်");
           }
-          if (String(found.password || "") !== pass) {
+          const savedPass = String(found.password ?? found.pass ?? found.pwd ?? "");
+          if (savedPass && savedPass !== pass) {
             btn.disabled = false; btn.textContent = "ဝင်ရောက်မည်";
             return showErr("Password မှားနေပါသည်");
           }
+          if (!found.id && found.uid) found.id = found.uid;
           st.me = found;
         } else {
           if (!name) {
             btn.disabled = false; btn.textContent = "ဝင်ရောက်မည်";
             return showErr("အမည်ထည့်ပါ");
+          }
+          const dup = coreP.length >= 6 && Object.values(us).find(u => u && normPhone(u.phone || "") === coreP);
+          if (dup) {
+            setAuthMode("login");
+            btn.disabled = false; btn.textContent = "ဝင်ရောက်မည်";
+            return showErr("ဒီဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသားပါ — Password ရိုက်ပြီး ဝင်ရောက်ပါ");
           }
           const id = "PPW-" + Math.floor(100000 + Math.random() * 900000);
           st.me = { id, name, phone: raw, password: pass, friends: [], createdAt: Date.now() };
@@ -391,6 +449,28 @@
       }
     }
 
+    async function openFindOldAccount() {
+      const kw = prompt("သင့်အကောင့်ဟောင်း နာမည် (သို့) ဖုန်းနံပါတ် ရိုက်ထည့်ပါ —");
+      if (!kw || !kw.trim()) return;
+      const q = kw.trim().toLowerCase();
+      const qCore = normPhone(kw);
+      const us = (await fbGet("users").catch(() => null)) || st.users || {};
+      const matches = Object.values(us).filter(u =>
+        u && (u.id || u.uid) && (
+          String(u.name || "").toLowerCase().includes(q) ||
+          String(u.id || u.uid || "").toLowerCase().includes(q) ||
+          (qCore.length >= 5 && normPhone(u.phone || "").includes(qCore))
+        )
+      ).slice(0, 8);
+
+      if (!matches.length) return alert("အကောင့် မတွေ့ပါ — နာမည်အစအန ပြန်ရိုက်ကြည့်ပါ");
+      const pick = matches[0];
+      const uid = pick.id || pick.uid;
+      document.getElementById("authPhone").value = uid;
+      setAuthMode("login");
+      alert(`တွေ့ပါပြီ: ${pick.name} (${uid})\nPassword ရိုက်ပြီး 'ဝင်ရောက်မည်' နှိပ်ပါ။`);
+    }
+
     function logoutApp() {
       if (!confirm("အကောင့်ထွက်မလား?")) return;
       try { localStorage.removeItem("ppw_me"); } catch (e) {}
@@ -398,234 +478,13 @@
     }
 
     // =========================================================================
-    // NOTIFICATIONS & BADGES
-    // =========================================================================
-    function notify(toId, text, postId = "", kind = "") {
-      if (!st.me || !toId || toId === st.me.id) return;
-      const id = "N-" + Date.now() + "-" + Math.floor(Math.random() * 999);
-      fbPut(`notifications/${toId}/${id}`, {
-        id,
-        fromId: st.me.id,
-        fromName: st.me.name,
-        text,
-        postId,
-        kind,
-        read: false,
-        createdAt: Date.now()
-      }).catch(() => {});
-    }
-
-    function updateBadges() {
-      const unreadNotifs = st.notifs.filter(n => n && !n.read).length;
-      const nb = document.getElementById("notifBadge");
-      if (nb) {
-        nb.textContent = unreadNotifs > 9 ? "9+" : unreadNotifs;
-        nb.classList.toggle("hidden", unreadNotifs === 0);
-      }
-
-      const myFriends = Array.isArray(st.me && st.me.friends) ? st.me.friends : [];
-      const reqCount = Object.keys(st.inReqs || {}).filter(id => id && id !== st.me.id && !myFriends.includes(id)).length;
-      const fb = document.getElementById("friBadge");
-      if (fb) {
-        fb.textContent = reqCount > 9 ? "9+" : reqCount;
-        fb.classList.toggle("hidden", reqCount === 0);
-      }
-
-      const unreadChats = Object.values(st.userChats || {}).filter(c => c && c.unread && c.senderId !== st.me.id).length;
-      const cb = document.getElementById("chatBadge");
-      if (cb) {
-        cb.textContent = unreadChats > 9 ? "9+" : unreadChats;
-        cb.classList.toggle("hidden", unreadChats === 0);
-      }
-    }
-
-    // =========================================================================
-    // NAVIGATION & FAST NATIONWIDE SYNC (ZERO FULL-CHATS DOWNLOAD)
-    // =========================================================================
-    function updateDockHighlight() {
-      document.querySelectorAll(".dock-btn").forEach(b => {
-        const active = b.dataset.tab === st.tab;
-        b.classList.toggle("text-emerald-400", active);
-        b.classList.toggle("text-slate-400", !active);
-        const iconWrap = b.firstElementChild;
-        if (iconWrap) {
-          iconWrap.classList.toggle("bg-emerald-600/20", active);
-          iconWrap.classList.toggle("bg-slate-800/80", !active);
-        }
-      });
-    }
-
-    function switchTab(t) {
-      st.tab = t;
-      st.viewProfileUid = null;
-      updateDockHighlight();
-      render();
-      if (t === "chat") syncInbox();
-      if (t === "friends") syncFriendRequests();
-      if (t === "notifications" && st.me) {
-        st.notifs.forEach(n => {
-          if (n && !n.read) {
-            n.read = true;
-            fbPut(`notifications/${st.me.id}/${n.id}/read`, true).catch(() => {});
-          }
-        });
-        updateBadges();
-      }
-    }
-
-    function openUserProfile(uid) {
-      st.viewProfileUid = uid;
-      st.tab = "profile";
-      updateDockHighlight();
-      render();
-    }
-
-    function loadFastCache() {
-      try {
-        const cp = JSON.parse(localStorage.getItem("ppw_cache_posts") || "null");
-        const cu = JSON.parse(localStorage.getItem("ppw_cache_users") || "null");
-        const cs = JSON.parse(localStorage.getItem("ppw_cache_stories") || "null");
-        const cc = JSON.parse(localStorage.getItem("ppw_cache_userchats") || "null");
-        if (Array.isArray(cp) && cp.length) st.posts = cp;
-        if (cu && typeof cu === "object") st.users = cu;
-        if (Array.isArray(cs) && cs.length) st.stories = cs;
-        if (cc && typeof cc === "object") st.userChats = cc;
-      } catch (e) {}
-    }
-
-    function saveFastCache() {
-      try {
-        const lightPosts = (st.posts || []).slice(0, 25).map(p => ({ ...p, video: "" }));
-        safeLS("ppw_cache_posts", lightPosts);
-
-        const lightUsers = {};
-        Object.entries(st.users || {}).slice(0, 120).forEach(([k, u]) => {
-          if (u) {
-            lightUsers[k] = {
-              id: u.id,
-              name: u.name,
-              blueMark: u.blueMark,
-              isAdmin: u.isAdmin,
-              friends: u.friends,
-              avatar: (u.avatar && u.avatar.length < 180000) ? u.avatar : ""
-            };
-          }
-        });
-        safeLS("ppw_cache_users", lightUsers);
-        safeLS("ppw_cache_userchats", st.userChats || {});
-      } catch (e) {}
-    }
-
-    async function syncFriendRequests() {
-      if (!st.me || !navigator.onLine) return;
-      const reqs = await fbGet(`friendRequests/${st.me.id}`).catch(() => null);
-      st.inReqs = (reqs && typeof reqs === "object") ? reqs : {};
-      updateBadges();
-      if (st.tab === "friends") render();
-    }
-
-    // Lightweight Inbox Sync: Reads userChats/{myId} + shallow room keys (Never downloads other users' chats!)
-    async function syncInbox() {
-      if (!st.me || !navigator.onLine) return;
-      try {
-        const [uc, shallow] = await Promise.all([
-          fbGet(`userChats/${st.me.id}`).catch(() => null),
-          fbGet("chats.json?shallow=true").catch(() => null)
-        ]);
-
-        if (uc && typeof uc === "object") {
-          st.userChats = { ...st.userChats, ...uc };
-        }
-
-        // Discover any legacy rooms where peer messaged us before userChats index existed
-        if (shallow && typeof shallow === "object") {
-          const myId = String(st.me.id);
-          const myKeys = Object.keys(shallow).filter(rk =>
-            rk.includes(myId) || (st.userChats[rk] && st.userChats[rk].isGroup)
-          );
-          await Promise.all(myKeys.map(async (rk) => {
-            if (st.userChats[rk] && st.userChats[rk].lastAt) return;
-            const lastObj = await fbGet(`chats/${rk}.json?orderBy=%22$key%22&limitToLast=1`).catch(() => null);
-            if (lastObj && typeof lastObj === "object") {
-              const lastMsg = Object.values(lastObj)[0];
-              if (lastMsg) {
-                const isGrp = rk.startsWith("GRP_") || rk.startsWith("ESCROW_");
-                const peerId = isGrp ? rk : (rk.split("_").find(id => id !== myId) || "");
-                const preview = lastMsg.audio ? "🎙️ အသံမက်ဆေ့ချ်" : (lastMsg.image ? "🖼️ ဓာတ်ပုံ" : String(lastMsg.text || "").slice(0, 60));
-                st.userChats[rk] = {
-                  rid: rk,
-                  peerId,
-                  isGroup: isGrp,
-                  lastText: preview,
-                  lastAt: Number(lastMsg.createdAt || Date.now()),
-                  senderId: lastMsg.senderId || ""
-                };
-              }
-            }
-          }));
-        }
-
-        updateBadges();
-        saveFastCache();
-        if (st.tab === "chat" && !st.chatUid && !st.activeGroupId) render();
-      } catch (e) {}
-    }
-
-    async function syncAll() {
-      if (!st.me || !navigator.onLine) return;
-      try {
-        const [us, ps, ns, sts, reqs] = await Promise.all([
-          fbGet("users").catch(() => null),
-          fbGet("posts").catch(() => null),
-          fbGet(`notifications/${st.me.id}`).catch(() => null),
-          fbGet("stories").catch(() => null),
-          fbGet(`friendRequests/${st.me.id}`).catch(() => null)
-        ]);
-
-        if (us && typeof us === "object") {
-          st.users = { ...st.users, ...us };
-          if (st.users[st.me.id]) {
-            st.me = { ...st.me, ...st.users[st.me.id] };
-            saveMe();
-          }
-        }
-        if (ps && typeof ps === "object") {
-          st.posts = Object.values(ps)
-            .filter(p => p && p.id)
-            .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-        }
-        if (ns && typeof ns === "object") {
-          st.notifs = Object.values(ns)
-            .filter(Boolean)
-            .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-        }
-        if (sts && typeof sts === "object") {
-          const dayAgo = Date.now() - 86400000;
-          st.stories = Object.values(sts)
-            .filter(s => s && s.id && (Number(s.createdAt) || 0) > dayAgo)
-            .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-        }
-        if (reqs && typeof reqs === "object") {
-          st.inReqs = reqs;
-        } else if (reqs === null) {
-          st.inReqs = {};
-        }
-
-        updateBadges();
-        saveFastCache();
-        if (!st.chatUid && !st.activeGroupId) render();
-      } catch (e) {}
-    }
-
-    // =========================================================================
-    // FRIEND REQUEST SYSTEM (Request -> Accept -> Friends)
+    // အပိုဒ် (၄) - FRIEND REQUEST SYSTEM, MYDAY STORIES & POST/REEL COMPOSER
     // =========================================================================
     async function toggleFriendRequest(uid, btnEl) {
       if (!st.me || !uid || uid === st.me.id) return;
       const myFriends = Array.isArray(st.me.friends) ? st.me.friends : [];
       if (myFriends.includes(uid)) return;
 
-      // Cancel pending request if already requested
       if (st.sentReqs[uid]) {
         delete st.sentReqs[uid];
         saveSentReqs();
@@ -640,7 +499,6 @@
         return;
       }
 
-      // Send Friend Request
       st.sentReqs[uid] = Date.now();
       saveSentReqs();
       await fbPut(`friendRequests/${uid}/${st.me.id}`, {
@@ -693,11 +551,9 @@
       render();
     }
 
-    // =========================================================================
-    // MYDAY / STORIES
-    // =========================================================================
+    // MYDAY STORIES
     function openMyDayComposer() {
-      let storyImg = "";
+      window._tmpStoryImg = "";
       document.getElementById("modalRoot").innerHTML = `
         <div onclick="closeModal()" class="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-3">
           <div onclick="event.stopPropagation()" class="w-full max-w-md bg-[#0f172a] border border-slate-700 rounded-3xl p-4 space-y-3.5 animate-pop">
@@ -717,7 +573,6 @@
             <button type="button" onclick="submitStory()" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-bold text-sm">MyDay တင်မည်</button>
           </div>
         </div>`;
-      window._tmpStoryImg = "";
     }
 
     async function handleStoryImg(inp) {
@@ -767,9 +622,7 @@
         </div>`;
     }
 
-    // =========================================================================
-    // POST / REEL COMPOSER (Photo, Video/Reel, Category, Friends-Only @Mention)
-    // =========================================================================
+    // POST / REEL COMPOSER & ⋯ MENU
     function openComposerModal(mode = "post") {
       st.postMentions = {};
       window._tmpPostImg = "";
@@ -834,9 +687,7 @@
         inner.innerHTML = `<img src="${dataUrl}" class="w-full max-h-64 object-cover rounded-2xl border border-slate-700" />`;
         box.classList.remove("hidden");
       } else {
-        if (f.size > 14 * 1024 * 1024) {
-          return toast("ဗီဒီယိုဖိုင် 14MB အောက်သာ တင်နိုင်ပါသည်");
-        }
+        if (f.size > 14 * 1024 * 1024) return toast("ဗီဒီယိုဖိုင် 14MB အောက်သာ တင်နိုင်ပါသည်");
         toast("ဗီဒီယို ပြင်ဆင်နေပါသည်...");
         const dataUrl = await fileToDataUrl(f);
         window._tmpPostVid = dataUrl;
@@ -903,19 +754,8 @@
       Object.entries(st.postMentions).forEach(([n, id]) => { if (text.includes("@" + n)) used[n] = id; });
 
       const p = {
-        id: pid,
-        authorId: st.me.id,
-        cat,
-        text,
-        image,
-        video,
-        mentions: used,
-        reactions: {},
-        comments: {},
-        shares: 0,
-        views: 1,
-        sold: false,
-        createdAt: Date.now()
+        id: pid, authorId: st.me.id, cat, text, image, video,
+        mentions: used, reactions: {}, comments: {}, shares: 0, views: 1, sold: false, createdAt: Date.now()
       };
 
       st.posts.unshift(p);
@@ -929,9 +769,6 @@
       toast("✓ ပို့စ်တင်ပြီးပါပြီ");
     }
 
-    // =========================================================================
-    // POST ⋯ MENU (Edit, Sold, Delete, View Profile, Message)
-    // =========================================================================
     function openPostDotsMenu(pid) {
       const p = st.posts.find(x => x && x.id === pid);
       if (!p || !st.me) return;
@@ -1005,13 +842,12 @@
       await fbDel(`posts/${pid}`).catch(() => {});
       toast("🗑️ ပို့စ်ဖျက်ပြီးပါပြီ");
     }
-
+    // === အပိုင်း (၁) ပြီးဆုံး — အောက်တွင် Enter ခေါက်ပြီး အပိုင်း (၂) ကို ဆက်ထည့်ပါ ===
     // =========================================================================
-    // REACTIONS, THREADED COMMENTS & FACEBOOK SHARE SHEET (PROFILE + APPS)
+    // အပိုဒ် (၅) - REACTIONS, THREADED COMMENTS & FACEBOOK SHARE SHEET
     // =========================================================================
     function getPostReactionInfo(p) {
-      let total = 0;
-      let myKey = "";
+      let total = 0, myKey = "";
       const usedIcons = [];
       REACTIONS.forEach(r => {
         const map = (p.reactions && p.reactions[r.key]) || {};
@@ -1079,12 +915,8 @@
       const rep = st.cmtReply[pid] || null;
       const cid = "C-" + Date.now();
       const c = {
-        id: cid,
-        authorId: st.me.id,
-        text,
-        parentId: rep ? rep.parentId : "",
-        replyToUid: rep ? rep.replyToUid : "",
-        replyToName: rep ? rep.replyToName : "",
+        id: cid, authorId: st.me.id, text,
+        parentId: rep ? rep.parentId : "", replyToUid: rep ? rep.replyToUid : "", replyToName: rep ? rep.replyToName : "",
         createdAt: Date.now()
       };
       p.comments[cid] = c;
@@ -1097,7 +929,6 @@
       await fbPut(`posts/${pid}/comments/${cid}`, c).catch(() => {});
     }
 
-    // FACEBOOK SHARE SHEET (Share to Own Profile + Telegram / Facebook / Native Apps)
     function openFbShareSheet(pid) {
       const p = st.posts.find(x => x && x.id === pid);
       if (!p || !st.me) return;
@@ -1160,23 +991,12 @@
 
       const newPid = "P-" + Date.now() + "-" + Math.floor(Math.random() * 999);
       const sharedObj = {
-        id: newPid,
-        authorId: st.me.id,
-        cat: orig.cat || "အားလုံး",
-        text: caption,
+        id: newPid, authorId: st.me.id, cat: orig.cat || "အားလုံး", text: caption,
         sharedPost: {
-          id: orig.id || pid,
-          authorId: orig.authorId || "",
-          text: orig.text || "",
-          image: orig.image || "",
-          video: orig.video || "",
-          createdAt: orig.createdAt || Date.now()
+          id: orig.id || pid, authorId: orig.authorId || "", text: orig.text || "",
+          image: orig.image || "", video: orig.video || "", createdAt: orig.createdAt || Date.now()
         },
-        reactions: {},
-        comments: {},
-        shares: 0,
-        views: 1,
-        createdAt: Date.now()
+        reactions: {}, comments: {}, shares: 0, views: 1, createdAt: Date.now()
       };
 
       p.shares = Number(p.shares || 0) + 1;
@@ -1210,11 +1030,7 @@
 
       if (navigator.share) {
         try {
-          await navigator.share({
-            title: "ဖြေးဖြေး ဝယ်",
-            text: orig.text || "ဖြေးဖြေး ဝယ် ပို့စ်",
-            url
-          });
+          await navigator.share({ title: "ဖြေးဖြေး ဝယ်", text: orig.text || "ဖြေးဖြေး ဝယ် ပို့စ်", url });
           if (p) {
             p.shares = Number(p.shares || 0) + 1;
             fbPut(`posts/${pid}/shares`, p.shares).catch(() => {});
@@ -1246,7 +1062,7 @@
     }
 
     // =========================================================================
-    // FACEBOOK PRO POST CARD RENDERER (Clean Header, Inline Add Friend, 3 Big Pills)
+    // အပိုဒ် (၆) - FACEBOOK PRO POST CARD RENDERER (CLEAN HEADER + 3 BIG PILLS)
     // =========================================================================
     function renderPostCard(p) {
       const u = uInfo(p.authorId);
@@ -1263,7 +1079,6 @@
         ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-600/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold">Sold</span>`
         : "";
 
-      // Format caption with @Mentions, #Hashtags, and See More
       const rawTxt = String(p.text || "");
       const isLong = rawTxt.length > 200 && !st.expandedText[p.id];
       const shownTxt = isLong ? rawTxt.slice(0, 200) : rawTxt;
@@ -1276,7 +1091,6 @@
       }
       caption = caption.replace(/(#[^\s#<]+)/g, `<span class="text-sky-400 font-semibold">$1</span>`);
 
-      // Embedded Shared Post if applicable
       let sharedEmbedHtml = "";
       if (p.sharedPost) {
         const sp = p.sharedPost;
@@ -1298,7 +1112,6 @@
           </div>`;
       }
 
-      // Main Media (Edge-to-Edge Large Facebook Style)
       const mediaHtml = p.video
         ? `<video src="${p.video}" controls playsinline class="w-full max-h-[520px] bg-black object-contain"></video>`
         : (p.image ? `<img onclick="openImageViewer(this.src)" src="${p.image}" class="w-full max-h-[520px] object-cover bg-slate-950 cursor-zoom-in" />` : "");
@@ -1309,7 +1122,6 @@
       const cmtCount = allC.length;
       const shCount = Number(p.shares || 0);
 
-      // Threaded Comments
       const tops = allC.filter(c => !c.parentId || !p.comments[c.parentId]);
       const kids = {};
       allC.forEach(c => { if (c.parentId && p.comments[c.parentId]) (kids[c.parentId] = kids[c.parentId] || []).push(c); });
@@ -1332,7 +1144,6 @@
 
       return `
         <article id="post-card-${p.id}" class="bg-[#0f172a] border-y sm:border border-slate-800/90 sm:rounded-2xl overflow-hidden">
-          <!-- CLEAN FACEBOOK HEADER -->
           <div class="px-3.5 pt-3 pb-2 flex items-start justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
               <div onclick="openUserProfile('${u.id}')" class="cursor-pointer shrink-0">${avatar(u, "w-10 h-10 text-sm", true)}</div>
@@ -1353,13 +1164,11 @@
             <button type="button" onclick="openPostDotsMenu('${p.id}')" class="w-9 h-9 -mr-1.5 rounded-full hover:bg-slate-800 text-slate-300 text-xl font-bold flex items-center justify-center shrink-0">⋯</button>
           </div>
 
-          <!-- CAPTION -->
           ${caption ? `<div class="px-3.5 pb-2.5 text-[15px] leading-relaxed text-slate-100 whitespace-pre-line">${caption}${isLong ? `... <button type="button" onclick="st.expandedText['${p.id}']=true;render()" class="text-slate-400 font-bold">See more</button>` : ""}</div>` : ""}
 
           ${sharedEmbedHtml}
           ${mediaHtml}
 
-          <!-- REACTION SUMMARY BAR -->
           <div class="px-3.5 py-2 flex items-center justify-between text-xs text-slate-400 border-b border-slate-800/70">
             <div onclick="openReactionPicker('${p.id}')" class="flex items-center gap-1 cursor-pointer">
               <span>${rxInfo.usedIcons.length ? rxInfo.usedIcons.join("") : "👍"}</span>
@@ -1371,7 +1180,7 @@
             </div>
           </div>
 
-          <!-- 3 BIG EQUAL-WIDTH FACEBOOK PILL BUTTONS (LIKE / COMMENT / SHARE) -->
+          <!-- 3 BIG EQUAL-WIDTH FACEBOOK PILL BUTTONS -->
           <div class="px-3 py-2.5 grid grid-cols-3 gap-2">
             <button type="button" onclick="setReaction('${p.id}','like')" oncontextmenu="event.preventDefault();openReactionPicker('${p.id}')" class="h-11 rounded-full bg-slate-800/90 hover:bg-slate-700/90 border ${myRxObj ? "border-sky-500/50 text-sky-400" : "border-slate-700/60 text-slate-200"} flex items-center justify-center gap-2 text-[15px] font-bold transition active:scale-95">
               <span class="text-xl leading-none">${myRxObj ? myRxObj.icon : "👍"}</span>
@@ -1387,7 +1196,6 @@
             </button>
           </div>
 
-          <!-- THREADED COMMENTS DRAWER -->
           ${st.openCmt[p.id] ? `
             <div class="bg-slate-900/95 p-3 border-t border-slate-800 space-y-2.5">
               ${tops.length ? tops.map(c => `
@@ -1405,7 +1213,7 @@
     }
 
     // =========================================================================
-    // NATIONWIDE REAL-TIME CHAT ENGINE (SSE STREAM + limitToLast=40 + ESCROW)
+    // အပိုဒ် (၇) - NATIONWIDE REAL-TIME SSE CHAT & ESCROW GROUP ENGINE
     // =========================================================================
     function updateUserChatIndex(rid, peerId, msgObj, extra = {}) {
       if (!st.me || !rid || !msgObj) return;
@@ -1414,54 +1222,33 @@
       const isGrp = Boolean(extra.isGroup || rid.startsWith("GRP_") || rid.startsWith("ESCROW_"));
 
       const myEntry = {
-        rid,
-        peerId: isGrp ? rid : peerId,
-        isGroup: isGrp,
+        rid, peerId: isGrp ? rid : peerId, isGroup: isGrp,
         groupTitle: extra.groupTitle || (st.userChats[rid] && st.userChats[rid].groupTitle) || "",
         members: extra.members || (st.userChats[rid] && st.userChats[rid].members) || [],
         closed: extra.closed !== undefined ? extra.closed : Boolean(st.userChats[rid] && st.userChats[rid].closed),
-        lastText: preview,
-        lastAt: now,
-        senderId: st.me.id,
-        unread: false
+        lastText: preview, lastAt: now, senderId: st.me.id, unread: false
       };
       st.userChats[rid] = myEntry;
       fbPut(`userChats/${st.me.id}/${rid}`, myEntry).catch(() => {});
 
       if (isGrp && Array.isArray(myEntry.members)) {
         myEntry.members.forEach(uid => {
-          if (uid && uid !== st.me.id) {
-            fbPut(`userChats/${uid}/${rid}`, { ...myEntry, unread: true }).catch(() => {});
-          }
+          if (uid && uid !== st.me.id) fbPut(`userChats/${uid}/${rid}`, { ...myEntry, unread: true }).catch(() => {});
         });
       } else if (peerId && peerId !== st.me.id) {
-        const peerEntry = {
-          rid,
-          peerId: st.me.id,
-          isGroup: false,
-          lastText: preview,
-          lastAt: now,
-          senderId: st.me.id,
-          unread: true
-        };
-        fbPut(`userChats/${peerId}/${rid}`, peerEntry).catch(() => {});
+        fbPut(`userChats/${peerId}/${rid}`, {
+          rid, peerId: st.me.id, isGroup: false, lastText: preview, lastAt: now, senderId: st.me.id, unread: true
+        }).catch(() => {});
       }
     }
 
     function closeChatRoom() {
-      if (_roomES) {
-        try { _roomES.close(); } catch (e) {}
-        _roomES = null;
-      }
+      if (_roomES) { try { _roomES.close(); } catch (e) {} _roomES = null; }
       _activeStreamRid = "";
       st.chatUid = null;
       st.activeGroupId = null;
       st.replyTarget = null;
-      if (_playingAudio) {
-        try { _playingAudio.pause(); } catch (e) {}
-        _playingAudio = null;
-        _playingMid = null;
-      }
+      if (_playingAudio) { try { _playingAudio.pause(); } catch (e) {} _playingAudio = null; _playingMid = null; }
     }
 
     function startRoomStream(rid) {
@@ -1473,7 +1260,6 @@
       if (!st.chats[rid]) st.chats[rid] = {};
       const isGrp = rid.startsWith("GRP_") || rid.startsWith("ESCROW_");
 
-      // Also pull legacy B_A room once for 1-to-1 chats so zero history is ever missed
       if (!isGrp && st.chatUid) {
         const legacyA = `${st.me.id}_${st.chatUid}`;
         const legacyB = `${st.chatUid}_${st.me.id}`;
@@ -1598,11 +1384,9 @@
             </div>
             <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-full bg-slate-800 text-white text-sm font-bold">✕</button>
           </div>
-
           <div id="msgBox" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div>
           <div id="msgActionBar"></div>
           <div id="replyBar" class="hidden px-3.5 py-2 bg-[#0f172a] border-t border-slate-800 flex items-center justify-between text-xs"></div>
-
           <div class="p-2.5 bg-[#0f172a] border-t border-slate-800 flex items-center gap-2">
             <button id="micBtn" type="button" onclick="toggleVoiceRec()" class="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0">🎙️</button>
             <label class="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0 cursor-pointer">
@@ -1649,11 +1433,9 @@
               <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-full bg-slate-800 text-white text-sm font-bold">✕</button>
             </div>
           </div>
-
           <div id="msgBox" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div>
           <div id="msgActionBar"></div>
           <div id="replyBar" class="hidden px-3.5 py-2 bg-[#0f172a] border-t border-slate-800 flex items-center justify-between text-xs"></div>
-
           <div class="p-2.5 bg-[#0f172a] border-t border-slate-800 flex items-center gap-2">
             <button id="micBtn" type="button" onclick="toggleVoiceRec()" class="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0">🎙️</button>
             <label class="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0 cursor-pointer">
@@ -1705,8 +1487,7 @@
       const gid = "ESCROW_" + Date.now();
       const mid = "M-" + Date.now();
       const initMsg = {
-        id: mid,
-        senderId: st.me.id,
+        id: mid, senderId: st.me.id,
         text: `🛡️ ကြားခံ (${st.me.name}) မှ အရောင်းအဝယ် ကြားခံ Group စတင်ဖွင့်လှစ်လိုက်ပါသည်။`,
         createdAt: Date.now()
       };
@@ -1722,8 +1503,7 @@
       if (!confirm("အရောင်းအဝယ် ပြီးဆုံးကြောင်း အတည်ပြုပြီး Group ပိတ်သိမ်းမလား?")) return;
       const mid = "M-" + Date.now();
       const closeMsg = {
-        id: mid,
-        senderId: st.me.id,
+        id: mid, senderId: st.me.id,
         text: `✅ ကြားခံ (${st.me.name}) မှ အရောင်းအဝယ် ပြီးဆုံးကြောင်း အတည်ပြုပြီး Group ပိတ်သိမ်းလိုက်ပါပြီ။`,
         createdAt: Date.now()
       };
@@ -1743,15 +1523,9 @@
       const mid = `M-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
       const m = {
-        id: mid,
-        senderId: st.me.id,
-        text,
-        image,
-        audio,
-        audioDur,
+        id: mid, senderId: st.me.id, text, image, audio, audioDur,
         replyTo: st.replyTarget ? { ...st.replyTarget } : null,
-        createdAt: Date.now(),
-        _status: "sending"
+        createdAt: Date.now(), _status: "sending"
       };
 
       st.replyTarget = null;
@@ -1769,10 +1543,8 @@
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), 10000);
         const res = await fetch(`${DB}/chats/${rid}/${mid}.json`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-          signal: ctrl.signal
+          method: "PUT", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload), signal: ctrl.signal
         });
         clearTimeout(t);
         if (!res.ok) throw new Error("HTTP");
@@ -1780,9 +1552,7 @@
         m._status = "sent";
         playSong("message");
         updateUserChatIndex(rid, isGrp ? rid : st.chatUid, m, { isGroup: isGrp });
-        if (!isGrp && st.chatUid) {
-          notify(st.chatUid, "က မက်ဆေ့ချ် ပို့လိုက်သည် 💬", "", "message");
-        }
+        if (!isGrp && st.chatUid) notify(st.chatUid, "က မက်ဆေ့ချ် ပို့လိုက်သည် 💬", "", "message");
       } catch (e) {
         m._status = "failed";
       }
@@ -1810,7 +1580,6 @@
       const btn = document.getElementById("micBtn");
       if (_recorder && _recorder.state === "recording") {
         _recorder.stop();
-        if (_recInterval) { clearInterval(_recInterval); _recInterval = null; }
         if (btn) { btn.textContent = "🎙️"; btn.classList.remove("bg-rose-600"); }
         return;
       }
@@ -1828,10 +1597,7 @@
           reader.readAsDataURL(new Blob(_recChunks, { type: "audio/webm" }));
         };
         _recorder.start();
-        if (btn) {
-          btn.textContent = "⏹️";
-          btn.classList.add("bg-rose-600");
-        }
+        if (btn) { btn.textContent = "⏹️"; btn.classList.add("bg-rose-600"); }
         toast("🎙️ အသံဖမ်းနေပါသည် — ပြန်နှိပ်လျှင် ပို့ပါမည်");
       } catch (e) {
         toast("Microphone ခွင့်ပြုချက် လိုအပ်ပါသည်");
@@ -1844,13 +1610,8 @@
       const btn = document.getElementById("aud-btn-" + mid);
 
       if (_playingMid === mid && _playingAudio) {
-        if (!_playingAudio.paused) {
-          _playingAudio.pause();
-          if (btn) btn.textContent = "▶";
-        } else {
-          _playingAudio.play();
-          if (btn) btn.textContent = "⏸";
-        }
+        if (!_playingAudio.paused) { _playingAudio.pause(); if (btn) btn.textContent = "▶"; }
+        else { _playingAudio.play(); if (btn) btn.textContent = "⏸"; }
         return;
       }
       if (_playingAudio) {
@@ -1862,11 +1623,7 @@
       _playingAudio = aud;
       _playingMid = mid;
       if (btn) btn.textContent = "⏸";
-      aud.onended = () => {
-        const b = document.getElementById("aud-btn-" + mid);
-        if (b) b.textContent = "▶";
-        _playingMid = null;
-      };
+      aud.onended = () => { const b = document.getElementById("aud-btn-" + mid); if (b) b.textContent = "▶"; _playingMid = null; };
       aud.play().catch(() => {});
     }
 
@@ -1936,14 +1693,8 @@
       const tRid = canonRid(st.me.id, toUid);
       const nMid = `M-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const fwd = {
-        id: nMid,
-        senderId: st.me.id,
-        text: src.text || "",
-        image: src.image || "",
-        audio: src.audio || "",
-        audioDur: Number(src.audioDur || 0),
-        forwarded: true,
-        createdAt: Date.now()
+        id: nMid, senderId: st.me.id, text: src.text || "", image: src.image || "",
+        audio: src.audio || "", audioDur: Number(src.audioDur || 0), forwarded: true, createdAt: Date.now()
       };
       if (!st.chats[tRid]) st.chats[tRid] = {};
       st.chats[tRid][nMid] = { ...fwd, _status: "sent" };
@@ -2041,8 +1792,171 @@
     }
 
     // =========================================================================
-    // DRAWER MENU, SEARCH OVERLAY & NOTIFICATIONS
+    // အပိုဒ် (၈) - SYNC, NAVIGATION, PROFILE (WITH COVER PHOTO) & STARTUP
     // =========================================================================
+    function notify(toId, text, postId = "", kind = "") {
+      if (!st.me || !toId || toId === st.me.id) return;
+      const id = "N-" + Date.now() + "-" + Math.floor(Math.random() * 999);
+      fbPut(`notifications/${toId}/${id}`, {
+        id, fromId: st.me.id, fromName: st.me.name, text, postId, kind, read: false, createdAt: Date.now()
+      }).catch(() => {});
+    }
+
+    function updateBadges() {
+      const unreadNotifs = st.notifs.filter(n => n && !n.read).length;
+      const nb = document.getElementById("notifBadge");
+      if (nb) { nb.textContent = unreadNotifs > 9 ? "9+" : unreadNotifs; nb.classList.toggle("hidden", unreadNotifs === 0); }
+
+      const myFriends = Array.isArray(st.me && st.me.friends) ? st.me.friends : [];
+      const reqCount = Object.keys(st.inReqs || {}).filter(id => id && id !== st.me.id && !myFriends.includes(id)).length;
+      const fb = document.getElementById("friBadge");
+      if (fb) { fb.textContent = reqCount > 9 ? "9+" : reqCount; fb.classList.toggle("hidden", reqCount === 0); }
+
+      const unreadChats = Object.values(st.userChats || {}).filter(c => c && c.unread && c.senderId !== st.me.id).length;
+      const cb = document.getElementById("chatBadge");
+      if (cb) { cb.textContent = unreadChats > 9 ? "9+" : unreadChats; cb.classList.toggle("hidden", unreadChats === 0); }
+    }
+
+    function updateDockHighlight() {
+      document.querySelectorAll(".dock-btn").forEach(b => {
+        const active = b.dataset.tab === st.tab;
+        b.classList.toggle("text-emerald-400", active);
+        b.classList.toggle("text-slate-400", !active);
+        const iconWrap = b.firstElementChild;
+        if (iconWrap) {
+          iconWrap.classList.toggle("bg-emerald-600/20", active);
+          iconWrap.classList.toggle("bg-slate-800/80", !active);
+        }
+      });
+    }
+
+    function switchTab(t) {
+      st.tab = t;
+      st.viewProfileUid = null;
+      updateDockHighlight();
+      render();
+      if (t === "chat") syncInbox();
+      if (t === "friends") syncFriendRequests();
+      if (t === "notifications" && st.me) {
+        st.notifs.forEach(n => {
+          if (n && !n.read) { n.read = true; fbPut(`notifications/${st.me.id}/${n.id}/read`, true).catch(() => {}); }
+        });
+        updateBadges();
+      }
+    }
+
+    function openUserProfile(uid) {
+      st.viewProfileUid = uid;
+      st.tab = "profile";
+      updateDockHighlight();
+      render();
+    }
+
+    function loadFastCache() {
+      try {
+        const cp = JSON.parse(localStorage.getItem("ppw_cache_posts") || "null");
+        const cu = JSON.parse(localStorage.getItem("ppw_cache_users") || "null");
+        const cc = JSON.parse(localStorage.getItem("ppw_cache_userchats") || "null");
+        if (Array.isArray(cp) && cp.length) st.posts = cp;
+        if (cu && typeof cu === "object") st.users = cu;
+        if (cc && typeof cc === "object") st.userChats = cc;
+      } catch (e) {}
+    }
+
+    function saveFastCache() {
+      try {
+        safeLS("ppw_cache_posts", (st.posts || []).slice(0, 25).map(p => ({ ...p, video: "" })));
+        const lightUsers = {};
+        Object.entries(st.users || {}).slice(0, 120).forEach(([k, u]) => {
+          if (u) {
+            const av = getUserAvatar(u);
+            lightUsers[k] = {
+              id: u.id || u.uid || k, name: u.name, blueMark: u.blueMark || u.verified,
+              isAdmin: u.isAdmin, friends: u.friends, avatar: (av && av.length < 180000) ? av : ""
+            };
+          }
+        });
+        safeLS("ppw_cache_users", lightUsers);
+        safeLS("ppw_cache_userchats", st.userChats || {});
+      } catch (e) {}
+    }
+
+    async function syncFriendRequests() {
+      if (!st.me || !navigator.onLine) return;
+      const reqs = await fbGet(`friendRequests/${st.me.id}`).catch(() => null);
+      st.inReqs = (reqs && typeof reqs === "object") ? reqs : {};
+      updateBadges();
+      if (st.tab === "friends") render();
+    }
+
+    async function syncInbox() {
+      if (!st.me || !navigator.onLine) return;
+      try {
+        const [uc, shallow] = await Promise.all([
+          fbGet(`userChats/${st.me.id}`).catch(() => null),
+          fbGet("chats.json?shallow=true").catch(() => null)
+        ]);
+        if (uc && typeof uc === "object") st.userChats = { ...st.userChats, ...uc };
+
+        if (shallow && typeof shallow === "object") {
+          const myId = String(st.me.id);
+          const myKeys = Object.keys(shallow).filter(rk => rk.includes(myId) || (st.userChats[rk] && st.userChats[rk].isGroup));
+          await Promise.all(myKeys.map(async (rk) => {
+            if (st.userChats[rk] && st.userChats[rk].lastAt) return;
+            const lastObj = await fbGet(`chats/${rk}.json?orderBy=%22$key%22&limitToLast=1`).catch(() => null);
+            if (lastObj && typeof lastObj === "object") {
+              const lastMsg = Object.values(lastObj)[0];
+              if (lastMsg) {
+                const isGrp = rk.startsWith("GRP_") || rk.startsWith("ESCROW_");
+                const peerId = isGrp ? rk : (rk.split("_").find(id => id !== myId) || "");
+                const preview = lastMsg.audio ? "🎙️ အသံမက်ဆေ့ချ်" : (lastMsg.image ? "🖼️ ဓာတ်ပုံ" : String(lastMsg.text || "").slice(0, 60));
+                st.userChats[rk] = {
+                  rid: rk, peerId, isGroup: isGrp, lastText: preview,
+                  lastAt: Number(lastMsg.createdAt || Date.now()), senderId: lastMsg.senderId || ""
+                };
+              }
+            }
+          }));
+        }
+        updateBadges();
+        saveFastCache();
+        if (st.tab === "chat" && !st.chatUid && !st.activeGroupId) render();
+      } catch (e) {}
+    }
+
+    async function syncAll() {
+      if (!st.me || !navigator.onLine) return;
+      try {
+        const [us, ps, ns, sts, reqs] = await Promise.all([
+          fbGet("users").catch(() => null),
+          fbGet("posts").catch(() => null),
+          fbGet(`notifications/${st.me.id}`).catch(() => null),
+          fbGet("stories").catch(() => null),
+          fbGet(`friendRequests/${st.me.id}`).catch(() => null)
+        ]);
+
+        if (us && typeof us === "object") {
+          st.users = { ...st.users, ...us };
+          if (st.users[st.me.id]) { st.me = { ...st.me, ...st.users[st.me.id] }; saveMe(); }
+        }
+        if (ps && typeof ps === "object") {
+          st.posts = Object.values(ps).filter(p => p && p.id).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        }
+        if (ns && typeof ns === "object") {
+          st.notifs = Object.values(ns).filter(Boolean).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        }
+        if (sts && typeof sts === "object") {
+          const dayAgo = Date.now() - 86400000;
+          st.stories = Object.values(sts).filter(s => s && s.id && (Number(s.createdAt) || 0) > dayAgo).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        }
+        st.inReqs = (reqs && typeof reqs === "object") ? reqs : {};
+
+        updateBadges();
+        saveFastCache();
+        if (!st.chatUid && !st.activeGroupId) render();
+      } catch (e) {}
+    }
+
     function openDrawerMenu() {
       const ov = document.createElement("div");
       ov.id = "ppwDrawer";
@@ -2095,24 +2009,27 @@
       if (!box) return;
       const kw = String(q || "").trim().toLowerCase();
       const users = Object.values(st.users || {}).filter(u =>
-        u && u.id && u.id !== st.me.id && (!kw || (u.name || "").toLowerCase().includes(kw) || (u.id || "").toLowerCase().includes(kw))
+        u && (u.id || u.uid) && (u.id || u.uid) !== st.me.id && (!kw || (u.name || "").toLowerCase().includes(kw) || String(u.id || u.uid).toLowerCase().includes(kw))
       ).slice(0, 12);
       const posts = kw ? st.posts.filter(p => (p.text || "").toLowerCase().includes(kw) || (p.cat || "").toLowerCase().includes(kw)).slice(0, 15) : [];
 
       box.innerHTML = `
         <div class="space-y-2">
           <h3 class="text-xs font-bold text-slate-400">👤 အသုံးပြုသူများ (${users.length})</h3>
-          ${users.map(u => `
-            <div class="p-3 rounded-2xl bg-[#0f172a] border border-slate-800 flex items-center justify-between gap-2">
-              <div onclick="closeModal();openUserProfile('${u.id}')" class="flex items-center gap-2.5 min-w-0 cursor-pointer">
-                ${avatar(u, "w-10 h-10 text-sm")}
-                <div class="min-w-0">
-                  <div class="text-sm font-bold text-white truncate">${esc(u.name)} ${blueBadge(u)}</div>
-                  <div class="text-[11px] text-slate-400">${esc(u.id)}</div>
+          ${users.map(u => {
+            const uid = u.id || u.uid;
+            return `
+              <div class="p-3 rounded-2xl bg-[#0f172a] border border-slate-800 flex items-center justify-between gap-2">
+                <div onclick="closeModal();openUserProfile('${uid}')" class="flex items-center gap-2.5 min-w-0 cursor-pointer">
+                  ${avatar(u, "w-10 h-10 text-sm")}
+                  <div class="min-w-0">
+                    <div class="text-sm font-bold text-white truncate">${esc(u.name)} ${blueBadge(u)}</div>
+                    <div class="text-[11px] text-slate-400">${esc(uid)}</div>
+                  </div>
                 </div>
-              </div>
-              <button type="button" onclick="closeModal();openChat('${u.id}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-xs font-bold text-white shrink-0">စာပို့</button>
-            </div>`).join("")}
+                <button type="button" onclick="closeModal();openChat('${uid}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-xs font-bold text-white shrink-0">စာပို့</button>
+              </div>`;
+          }).join("")}
         </div>
         ${posts.length ? `
           <div class="space-y-2 pt-2">
@@ -2128,9 +2045,8 @@
     function openNotifTarget(idx) {
       const n = st.notifs[idx];
       if (!n) return;
-      if (n.kind === "friend_req") {
-        switchTab("friends");
-      } else if (n.postId) {
+      if (n.kind === "friend_req") switchTab("friends");
+      else if (n.postId) {
         st.tab = "home";
         st.cat = "အားလုံး";
         st.openCmt[n.postId] = true;
@@ -2138,33 +2054,37 @@
         render();
         setTimeout(() => {
           const el = document.getElementById("post-card-" + n.postId);
-          if (el) {
-            el.scrollIntoView({ behavior: "smooth", block: "center" });
-            el.classList.add("ring-2", "ring-emerald-400");
-            setTimeout(() => el.classList.remove("ring-2", "ring-emerald-400"), 2400);
-          } else {
-            toast("ဤပို့စ်ကို မတွေ့တော့ပါ");
-          }
+          if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("ring-2", "ring-emerald-400"); setTimeout(() => el.classList.remove("ring-2", "ring-emerald-400"), 2400); }
+          else toast("ဤပို့စ်ကို မတွေ့တော့ပါ");
         }, 80);
-      } else if (n.fromId) {
-        openUserProfile(n.fromId);
-      }
+      } else if (n.fromId) openUserProfile(n.fromId);
     }
 
-    // =========================================================================
-    // PROFILE EDITING & ADMIN VERIFICATION
-    // =========================================================================
     async function uploadMyAvatar(inp) {
       const f = inp.files && inp.files[0];
       if (!f || !st.me) return;
       const dataUrl = await compressImage(f, 512, 0.82);
       st.me.avatar = dataUrl;
-      if (st.users[st.me.id]) st.users[st.me.id].avatar = dataUrl;
+      st.me.photo = dataUrl;
+      if (st.users[st.me.id]) { st.users[st.me.id].avatar = dataUrl; st.users[st.me.id].photo = dataUrl; }
       saveMe();
       saveFastCache();
       render();
-      await fbPut(`users/${st.me.id}/avatar`, dataUrl).catch(() => {});
+      await fbPatch(`users/${st.me.id}`, { avatar: dataUrl, photo: dataUrl }).catch(() => {});
       toast("✓ Profile ပုံ ပြောင်းပြီးပါပြီ");
+    }
+
+    async function uploadMyCover(inp) {
+      const f = inp.files && inp.files[0];
+      if (!f || !st.me) return;
+      const dataUrl = await compressImage(f, 1080, 0.8);
+      st.me.cover = dataUrl;
+      st.me.coverPhoto = dataUrl;
+      if (st.users[st.me.id]) { st.users[st.me.id].cover = dataUrl; st.users[st.me.id].coverPhoto = dataUrl; }
+      saveMe();
+      render();
+      await fbPatch(`users/${st.me.id}`, { cover: dataUrl, coverPhoto: dataUrl }).catch(() => {});
+      toast("✓ Cover ပုံ ပြောင်းပြီးပါပြီ");
     }
 
     function openEditProfileModal() {
@@ -2176,7 +2096,7 @@
               <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-800 text-xs font-bold">✕</button>
             </div>
             <input id="profNameInp" type="text" value="${esc(st.me.name || "")}" placeholder="အမည်" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white" />
-            <textarea id="profBioInp" rows="3" placeholder="Bio / မိမိအကြောင်း (ဥပမာ - Facebook Page ရောင်းဝယ်ရေး)" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm text-white">${esc(st.me.bio || "")}</textarea>
+            <textarea id="profBioInp" rows="3" placeholder="Bio / မိမိအကြောင်း" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm text-white">${esc(st.me.bio || "")}</textarea>
             <button type="button" onclick="saveProfileEdit()" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-bold text-sm">သိမ်းဆည်းမည်</button>
           </div>
         </div>`;
@@ -2188,10 +2108,7 @@
       if (!name) return toast("အမည်ထည့်ပါ");
       st.me.name = name;
       st.me.bio = bio;
-      if (st.users[st.me.id]) {
-        st.users[st.me.id].name = name;
-        st.users[st.me.id].bio = bio;
-      }
+      if (st.users[st.me.id]) { st.users[st.me.id].name = name; st.users[st.me.id].bio = bio; }
       saveMe();
       saveFastCache();
       closeModal();
@@ -2203,21 +2120,18 @@
     async function toggleUserBlueMark(uid) {
       if (!isAdminUser(st.me)) return;
       const u = uInfo(uid);
-      const next = !Boolean(u.blueMark);
-      if (st.users[uid]) st.users[uid].blueMark = next;
+      const next = !Boolean(u.blueMark || u.verified);
+      if (st.users[uid]) { st.users[uid].blueMark = next; st.users[uid].verified = next; }
       render();
-      await fbPut(`users/${uid}/blueMark`, next).catch(() => {});
+      await fbPatch(`users/${uid}`, { blueMark: next, verified: next }).catch(() => {});
       toast(next ? "☑️ Blue Mark ပေးပြီးပါပြီ" : "Blue Mark ဖြုတ်လိုက်ပါပြီ");
     }
 
-    // =========================================================================
-    // MAIN UI RENDERER (HOME, FRIENDS, CHAT TOPICS, NOTIFICATIONS, PROFILE)
-    // =========================================================================
+    // MAIN UI RENDERER
     function render() {
       const el = document.getElementById("mainContent");
       if (!el || !st.me) return;
 
-      // 1. HOME FEED (MyDay + Quick Composer + Categories + FB Pro Post Cards)
       if (st.tab === "home") {
         const filtered = st.posts.filter(p => {
           if (!p) return false;
@@ -2228,11 +2142,11 @@
 
         el.innerHTML = `
           <div class="space-y-2.5 pb-4">
-            <!-- MYDAY STORIES BAR -->
+            <!-- MYDAY BAR -->
             <div class="bg-[#0f172a] border-b border-slate-800/90 px-3 py-3 flex gap-2.5 overflow-x-auto no-scrollbar">
               <div onclick="openMyDayComposer()" class="w-24 h-36 rounded-2xl bg-slate-900 border border-slate-700/80 overflow-hidden flex flex-col shrink-0 cursor-pointer">
                 <div class="flex-1 bg-slate-800 flex items-center justify-center overflow-hidden">
-                  ${st.me.avatar ? `<img src="${st.me.avatar}" class="w-full h-full object-cover opacity-80" />` : `<span class="text-2xl">📸</span>`}
+                  ${getUserAvatar(st.me) ? `<img src="${getUserAvatar(st.me)}" class="w-full h-full object-cover opacity-85" />` : `<span class="text-2xl">📸</span>`}
                 </div>
                 <div class="relative bg-[#0f172a] pt-4 pb-2 px-1 text-center">
                   <span class="absolute -top-3.5 left-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-emerald-600 border-2 border-[#0f172a] text-white font-bold flex items-center justify-center text-sm">+</span>
@@ -2261,7 +2175,7 @@
               <button type="button" onclick="openComposerModal('post')" class="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center text-base shrink-0">🖼️</button>
             </div>
 
-            <!-- CATEGORY PILLS -->
+            <!-- CATEGORIES -->
             <div class="px-3 flex gap-2 overflow-x-auto no-scrollbar">
               ${CATEGORIES.map(c => `
                 <button type="button" onclick="st.cat='${esc(c)}';render()" class="px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 transition ${st.cat === c ? "bg-emerald-600 text-white" : "bg-[#0f172a] border border-slate-800 text-slate-300"}">
@@ -2276,21 +2190,19 @@
           </div>`;
       }
 
-      // 2. FRIENDS TAB (Incoming Friend Requests + Suggested Real Users with Profile Photo)
       else if (st.tab === "friends") {
         const myFriends = Array.isArray(st.me.friends) ? st.me.friends : [];
         const incomingIds = Object.keys(st.inReqs || {}).filter(id => id && id !== st.me.id && !myFriends.includes(id));
-
-        const others = Object.values(st.users || {}).filter(u =>
-          u && u.id && u.id !== st.me.id && !myFriends.includes(u.id) && !incomingIds.includes(u.id)
-        );
-        const withAvatar = others.filter(u => u.avatar && String(u.avatar).trim().length > 10);
-        const withoutAvatar = others.filter(u => !u.avatar || String(u.avatar).trim().length <= 10);
+        const others = Object.values(st.users || {}).filter(u => {
+          const uid = u && (u.id || u.uid);
+          return uid && uid !== st.me.id && !myFriends.includes(uid) && !incomingIds.includes(uid);
+        });
+        const withAvatar = others.filter(u => getUserAvatar(u).length > 10);
+        const withoutAvatar = others.filter(u => getUserAvatar(u).length <= 10);
         const suggested = [...withAvatar, ...withoutAvatar].slice(0, 35);
 
         el.innerHTML = `
           <div class="p-3.5 space-y-5">
-            <!-- INCOMING REQUESTS -->
             <div class="space-y-2.5">
               <div class="flex items-center justify-between">
                 <h2 class="text-base font-extrabold text-white">👥 သူငယ်ချင်း ခွင့်တောင်းထားသူများ</h2>
@@ -2300,19 +2212,18 @@
                 const u = uInfo(uid);
                 return `
                   <div class="p-3 rounded-2xl bg-[#0f172a] border border-slate-800 flex items-center gap-3">
-                    <div onclick="openUserProfile('${u.id}')" class="cursor-pointer shrink-0">${avatar(u, "w-12 h-12 text-base")}</div>
+                    <div onclick="openUserProfile('${uid}')" class="cursor-pointer shrink-0">${avatar(u, "w-12 h-12 text-base")}</div>
                     <div class="flex-1 min-w-0 space-y-2">
-                      <div onclick="openUserProfile('${u.id}')" class="text-sm font-bold text-white truncate cursor-pointer">${esc(u.name)} ${blueBadge(u)}</div>
+                      <div onclick="openUserProfile('${uid}')" class="text-sm font-bold text-white truncate cursor-pointer">${esc(u.name)} ${blueBadge(u)}</div>
                       <div class="flex items-center gap-2">
-                        <button type="button" onclick="acceptFriendRequest('${u.id}')" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">လက်ခံမည်</button>
-                        <button type="button" onclick="declineFriendRequest('${u.id}')" class="flex-1 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">ဖျက်မည်</button>
+                        <button type="button" onclick="acceptFriendRequest('${uid}')" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">လက်ခံမည်</button>
+                        <button type="button" onclick="declineFriendRequest('${uid}')" class="flex-1 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">ဖျက်မည်</button>
                       </div>
                     </div>
                   </div>`;
               }).join("") : `<div class="p-4 rounded-2xl bg-[#0f172a] border border-slate-800 text-center text-xs text-slate-400">ခွင့်တောင်းထားသူ မရှိသေးပါ</div>`}
             </div>
 
-            <!-- SUGGESTED REAL USERS (PROFILE PHOTO PRIORITIZED) -->
             <div class="space-y-2.5">
               <div class="flex items-center justify-between">
                 <h2 class="text-base font-extrabold text-white">✨ သိနိုင်မည့်သူများ (Suggested)</h2>
@@ -2320,17 +2231,18 @@
               </div>
               <div class="space-y-2">
                 ${suggested.length ? suggested.map(u => {
-                  const isReq = Boolean(st.sentReqs[u.id]);
+                  const uid = u.id || u.uid;
+                  const isReq = Boolean(st.sentReqs[uid]);
                   return `
                     <div class="p-3 rounded-2xl bg-[#0f172a] border border-slate-800 flex items-center justify-between gap-3">
-                      <div onclick="openUserProfile('${u.id}')" class="flex items-center gap-3 min-w-0 cursor-pointer">
+                      <div onclick="openUserProfile('${uid}')" class="flex items-center gap-3 min-w-0 cursor-pointer">
                         ${avatar(u, "w-12 h-12 text-base")}
                         <div class="min-w-0">
                           <div class="text-sm font-bold text-white truncate">${esc(u.name)} ${blueBadge(u)}</div>
-                          <div class="text-[11px] text-slate-400 truncate">${u.avatar ? "Profile အစစ် • " : ""}${esc(u.id)}</div>
+                          <div class="text-[11px] text-slate-400 truncate">${getUserAvatar(u) ? "Profile အစစ် • " : ""}${esc(uid)}</div>
                         </div>
                       </div>
-                      <button type="button" onclick="toggleFriendRequest('${u.id}',this)" class="${isReq ? "px-3.5 py-2 rounded-xl bg-slate-800 border border-amber-500/40 text-amber-300 text-xs font-bold shrink-0" : "px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold shrink-0"}">
+                      <button type="button" onclick="toggleFriendRequest('${uid}',this)" class="${isReq ? "px-3.5 py-2 rounded-xl bg-slate-800 border border-amber-500/40 text-amber-300 text-xs font-bold shrink-0" : "px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold shrink-0"}">
                         ${isReq ? "Requested" : "+ Add friend"}
                       </button>
                     </div>`;
@@ -2340,7 +2252,6 @@
           </div>`;
       }
 
-      // 3. CHAT INBOX WITH TOPIC TABS (Direct Fri Chats vs Escrow Groups)
       else if (st.tab === "chat") {
         const allRooms = Object.values(st.userChats || {}).sort((a, b) => (Number(b.lastAt) || 0) - (Number(a.lastAt) || 0));
         const directRooms = allRooms.filter(r => r && !r.isGroup && !String(r.rid || "").startsWith("GRP_") && !String(r.rid || "").startsWith("ESCROW_"));
@@ -2349,7 +2260,7 @@
         const myFriends = (st.me.friends || []).map(id => uInfo(id));
         const quickContacts = myFriends.length
           ? myFriends
-          : Object.values(st.users || {}).filter(u => u && u.id && u.id !== st.me.id).slice(0, 15);
+          : Object.values(st.users || {}).filter(u => u && (u.id || u.uid) !== st.me.id).slice(0, 15);
 
         el.innerHTML = `
           <div class="p-3.5 space-y-3.5">
@@ -2358,7 +2269,6 @@
               <button type="button" onclick="openCreateEscrowModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold">+ ကြားခံ Group</button>
             </div>
 
-            <!-- TOPIC TABS: DIRECT CHATS VS ESCROW GROUPS -->
             <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-900 border border-slate-800">
               <button type="button" onclick="st.chatSubTab='direct';render()" class="py-2.5 px-3 rounded-xl text-xs font-bold transition ${st.chatSubTab === "direct" ? "bg-emerald-600 text-white shadow" : "text-slate-400 hover:text-white"}">
                 💬 စာတိုများ (${directRooms.length})
@@ -2369,17 +2279,18 @@
             </div>
 
             ${st.chatSubTab === "direct" ? `
-              <!-- QUICK FRIENDS ROW -->
               ${quickContacts.length ? `
                 <div class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
-                  ${quickContacts.map(u => `
-                    <div onclick="openChat('${u.id}')" class="min-w-[82px] p-2 rounded-2xl bg-[#0f172a] border border-slate-800 text-center space-y-1 shrink-0 cursor-pointer">
-                      <div class="flex justify-center">${avatar(u, "w-10 h-10 text-xs", true)}</div>
-                      <div class="text-[11px] font-bold text-white truncate">${esc(u.name)}</div>
-                    </div>`).join("")}
+                  ${quickContacts.map(u => {
+                    const uid = u.id || u.uid;
+                    return `
+                      <div onclick="openChat('${uid}')" class="min-w-[82px] p-2 rounded-2xl bg-[#0f172a] border border-slate-800 text-center space-y-1 shrink-0 cursor-pointer">
+                        <div class="flex justify-center">${avatar(u, "w-10 h-10 text-xs", true)}</div>
+                        <div class="text-[11px] font-bold text-white truncate">${esc(u.name)}</div>
+                      </div>`;
+                  }).join("")}
                 </div>` : ""}
 
-              <!-- 1-TO-1 DIRECT CHAT LIST -->
               <div class="space-y-2">
                 ${directRooms.length ? directRooms.map(r => {
                   const pid = r.peerId || (String(r.rid || "").split("_").find(id => id !== st.me.id) || "");
@@ -2399,7 +2310,6 @@
                 }).join("") : `<div class="p-8 rounded-2xl bg-[#0f172a] border border-slate-800 text-center text-xs text-slate-400">စာပို့ထားသူ မရှိသေးပါ</div>`}
               </div>
             ` : `
-              <!-- ESCROW GROUPS LIST -->
               <div class="space-y-2">
                 ${groupRooms.length ? groupRooms.map(r => {
                   const names = (r.members || []).map(id => uInfo(id).name).join(" • ");
@@ -2421,7 +2331,6 @@
           </div>`;
       }
 
-      // 4. NOTIFICATIONS
       else if (st.tab === "notifications") {
         el.innerHTML = `
           <div class="p-3.5 space-y-2.5">
@@ -2437,11 +2346,11 @@
           </div>`;
       }
 
-      // 5. PROFILE (Own Profile + Other User Profile)
       else if (st.tab === "profile") {
         const uid = st.viewProfileUid || st.me.id;
         const u = uInfo(uid);
         const isMe = uid === st.me.id;
+        const coverImg = getUserCover(u);
         const myFriends = Array.isArray(st.me.friends) ? st.me.friends : [];
         const isFri = myFriends.includes(uid);
         const isReq = Boolean(st.sentReqs[uid]);
@@ -2450,42 +2359,54 @@
 
         el.innerHTML = `
           <div class="space-y-3 pb-4">
-            <div class="bg-[#0f172a] border-b border-slate-800 p-5 text-center space-y-3">
-              <div class="relative inline-block">
-                ${avatar(u, "w-24 h-24 text-3xl", true)}
+            <div class="bg-[#0f172a] border-b border-slate-800 overflow-hidden">
+              <!-- COVER PHOTO BANNER -->
+              <div class="relative h-36 bg-gradient-to-r from-emerald-950 via-slate-900 to-sky-950">
+                ${coverImg ? `<img onclick="openImageViewer(this.src)" src="${coverImg}" class="w-full h-full object-cover cursor-zoom-in" />` : ""}
                 ${isMe ? `
-                  <label class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-emerald-600 border-2 border-[#0f172a] text-white flex items-center justify-center text-xs cursor-pointer">
-                    📷
-                    <input type="file" accept="image/*" class="hidden" onchange="uploadMyAvatar(this)" />
+                  <label class="absolute bottom-2.5 right-2.5 px-3 py-1.5 rounded-full bg-black/65 border border-white/15 text-white text-[11px] font-bold cursor-pointer">
+                    📷 Cover ပြောင်းရန်
+                    <input type="file" accept="image/*" class="hidden" onchange="uploadMyCover(this)" />
                   </label>` : ""}
               </div>
 
-              <div>
-                <h2 class="text-lg font-extrabold text-white flex items-center justify-center gap-1">${esc(u.name)} ${blueBadge(u)}</h2>
-                <div onclick="if(navigator.clipboard)navigator.clipboard.writeText('${esc(u.id)}');toast('User ID ကူးပြီးပါပြီ')" class="text-xs text-slate-400 font-mono mt-0.5 cursor-pointer">${esc(u.id)} 📋</div>
-                ${u.bio ? `<p class="text-xs text-slate-300 mt-2 max-w-xs mx-auto">${esc(u.bio)}</p>` : ""}
-              </div>
+              <!-- AVATAR & USER INFO -->
+              <div class="px-5 pb-5 text-center space-y-2.5 -mt-12 relative">
+                <div class="relative inline-block">
+                  <div class="ring-4 ring-[#0f172a] rounded-full">${avatar(u, "w-24 h-24 text-3xl", true)}</div>
+                  ${isMe ? `
+                    <label class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-emerald-600 border-2 border-[#0f172a] text-white flex items-center justify-center text-xs cursor-pointer">
+                      📷
+                      <input type="file" accept="image/*" class="hidden" onchange="uploadMyAvatar(this)" />
+                    </label>` : ""}
+                </div>
 
-              <div class="flex justify-center gap-6 py-2 border-y border-slate-800/80 text-xs">
-                <div><div class="font-extrabold text-white text-sm">${userPosts.length}</div><div class="text-slate-400">ပို့စ်များ</div></div>
-                <div><div class="font-extrabold text-white text-sm">${friCount}</div><div class="text-slate-400">သူငယ်ချင်း</div></div>
-              </div>
+                <div>
+                  <h2 class="text-lg font-extrabold text-white flex items-center justify-center gap-1">${esc(u.name)} ${blueBadge(u)}</h2>
+                  <div onclick="if(navigator.clipboard)navigator.clipboard.writeText('${esc(uid)}');toast('User ID ကူးပြီးပါပြီ')" class="text-xs text-slate-400 font-mono mt-0.5 cursor-pointer">${esc(uid)} 📋</div>
+                  ${u.bio ? `<p class="text-xs text-slate-300 mt-2 max-w-xs mx-auto">${esc(u.bio)}</p>` : ""}
+                </div>
 
-              <div class="flex justify-center gap-2 pt-1 flex-wrap">
-                ${isMe ? `
-                  <button type="button" onclick="openEditProfileModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">✏️ Profile ပြင်ရန်</button>
-                  <button type="button" onclick="logoutApp()" class="px-4 py-2 rounded-xl bg-rose-600/20 border border-rose-500/40 text-rose-300 text-xs font-bold">အကောင့်ထွက်မည်</button>
-                ` : `
-                  <button type="button" onclick="openChat('${u.id}')" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">💬 မက်ဆေ့ချ် ပို့မည်</button>
-                  ${isFri
-                    ? `<span class="px-4 py-2.5 rounded-xl bg-slate-800 text-emerald-400 text-xs font-bold">✓ Friends</span>`
-                    : `<button type="button" onclick="toggleFriendRequest('${u.id}',this)" class="${isReq ? "px-4 py-2.5 rounded-xl bg-slate-800 border border-amber-500/40 text-amber-300 text-xs font-bold" : "px-4 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-bold"}">${isReq ? "Requested" : "+ Add friend"}</button>`}
-                  ${isAdminUser(st.me) ? `<button type="button" onclick="toggleUserBlueMark('${u.id}')" class="px-3 py-2.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold">${u.blueMark ? "☑️ ဖြုတ်" : "☑️ ပေးမည်"}</button>` : ""}
-                `}
+                <div class="flex justify-center gap-6 py-2 border-y border-slate-800/80 text-xs">
+                  <div><div class="font-extrabold text-white text-sm">${userPosts.length}</div><div class="text-slate-400">ပို့စ်များ</div></div>
+                  <div><div class="font-extrabold text-white text-sm">${friCount}</div><div class="text-slate-400">သူငယ်ချင်း</div></div>
+                </div>
+
+                <div class="flex justify-center gap-2 pt-1 flex-wrap">
+                  ${isMe ? `
+                    <button type="button" onclick="openEditProfileModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">✏️ Profile ပြင်ရန်</button>
+                    <button type="button" onclick="logoutApp()" class="px-4 py-2 rounded-xl bg-rose-600/20 border border-rose-500/40 text-rose-300 text-xs font-bold">အကောင့်ထွက်မည်</button>
+                  ` : `
+                    <button type="button" onclick="openChat('${uid}')" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">💬 မက်ဆေ့ချ် ပို့မည်</button>
+                    ${isFri
+                      ? `<span class="px-4 py-2.5 rounded-xl bg-slate-800 text-emerald-400 text-xs font-bold">✓ Friends</span>`
+                      : `<button type="button" onclick="toggleFriendRequest('${uid}',this)" class="${isReq ? "px-4 py-2.5 rounded-xl bg-slate-800 border border-amber-500/40 text-amber-300 text-xs font-bold" : "px-4 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-bold"}">${isReq ? "Requested" : "+ Add friend"}</button>`}
+                    ${isAdminUser(st.me) ? `<button type="button" onclick="toggleUserBlueMark('${uid}')" class="px-3 py-2.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold">${(u.blueMark || u.verified) ? "☑️ ဖြုတ်" : "☑️ ပေးမည်"}</button>` : ""}
+                  `}
+                </div>
               </div>
             </div>
 
-            <!-- USER POSTS -->
             <div class="space-y-2.5">
               ${userPosts.length ? userPosts.map(renderPostCard).join("") : `<div class="mx-3 p-8 rounded-2xl bg-[#0f172a] border border-slate-800 text-center text-xs text-slate-400">ပို့စ် မတင်ရသေးပါ</div>`}
             </div>
@@ -2506,9 +2427,6 @@
       syncInbox();
     }
 
-    // =========================================================================
-    // STARTUP
-    // =========================================================================
     if (!st.me || !st.me.id) {
       document.getElementById("authScreen").classList.remove("hidden");
       setAuthMode("login");
@@ -2521,156 +2439,7 @@
         syncAll();
         if (!st.chatUid && !st.activeGroupId) syncInbox();
       }
-    }, 15000);    // =========================================================================
-    // AUTO-RECOVER OLD SESSION + SMART PHONE/ID LOGIN (09 / +959 / PPW-ID)
-    // =========================================================================
-    (function () {
-      function normPhone(v) {
-        let d = String(v || "").replace(/\D/g, "");
-        if (d.startsWith("959")) d = d.slice(3);
-        else if (d.startsWith("09")) d = d.slice(2);
-        else if (d.startsWith("9") && d.length >= 8) d = d.slice(1);
-        return d;
-      }
-
-      if (!st.me || !st.me.id) {
-        if (st.me && st.me.uid) {
-          st.me.id = st.me.uid;
-          saveMe();
-        } else {
-          try {
-            for (let i = 0; i < localStorage.length; i++) {
-              const k = localStorage.key(i);
-              if (!k || k === "ppw_sent_reqs" || k === "ppw_cache_posts" || k === "ppw_cache_users") continue;
-              const rawVal = localStorage.getItem(k);
-              if (!rawVal || rawVal[0] !== "{") continue;
-              const obj = JSON.parse(rawVal);
-              const uid = obj && (obj.id || obj.uid);
-              if (uid && (obj.name || obj.phone) && !obj.authorId && !obj.senderId) {
-                obj.id = uid;
-                st.me = obj;
-                saveMe();
-                break;
-              }
-            }
-          } catch (e) {}
-        }
-
-        if (st.me && st.me.id) {
-          const authEl = document.getElementById("authScreen");
-          if (authEl) authEl.classList.add("hidden");
-          bootApp();
-        }
-      }
-
-      window.submitAuth = async function () {
-        const raw = document.getElementById("authPhone").value.trim();
-        const pass = document.getElementById("authPass").value.trim();
-        const name = document.getElementById("authName").value.trim();
-        const errEl = document.getElementById("authErr");
-        const btn = document.getElementById("authSubmitBtn");
-        const showErr = (t) => { errEl.textContent = t; errEl.classList.remove("hidden"); };
-
-        if (!raw || !pass) return showErr("ဖုန်းနံပါတ်/ID နှင့် Password ထည့်ပါ");
-        btn.disabled = true;
-        btn.textContent = "ခဏစောင့်ပါ...";
-
-        try {
-          const us = (await fbGet("users").catch(() => null)) || {};
-          st.users = us;
-          const coreP = normPhone(raw);
-
-          if (st.authMode === "login") {
-            const found = us[raw] || Object.values(us).find(u => {
-              if (!u || typeof u !== "object") return false;
-              const uid = String(u.id || u.uid || "");
-              const uCoreP = normPhone(u.phone || "");
-              return (
-                uid === raw ||
-                String(u.email || "").toLowerCase() === raw.toLowerCase() ||
-                String(u.name || "").trim() === raw ||
-                (coreP.length >= 6 && uCoreP === coreP)
-              );
-            });
-
-            if (!found) {
-              btn.disabled = false;
-              btn.textContent = "ဝင်ရောက်မည်";
-              return showErr("အကောင့်မတွေ့ပါ — အောက်က 'အကောင့်ဟောင်း ပြန်ရှာရန်' ကို နှိပ်ရှာနိုင်ပါသည်");
-            }
-
-            const savedPass = String(found.password ?? found.pass ?? found.pwd ?? "");
-            if (savedPass && savedPass !== pass) {
-              btn.disabled = false;
-              btn.textContent = "ဝင်ရောက်မည်";
-              return showErr("Password မှားနေပါသည်");
-            }
-
-            if (!found.id && found.uid) found.id = found.uid;
-            st.me = found;
-          } else {
-            if (!name) {
-              btn.disabled = false;
-              btn.textContent = "ဝင်ရောက်မည်";
-              return showErr("အမည်ထည့်ပါ");
-            }
-            const dup = coreP.length >= 6 && Object.values(us).find(u => u && normPhone(u.phone || "") === coreP);
-            if (dup) {
-              setAuthMode("login");
-              btn.disabled = false;
-              btn.textContent = "ဝင်ရောက်မည်";
-              return showErr("ဒီဖုန်းနံပါတ်ဖြင့် အကောင့်ရှိပြီးသားပါ — Password ရိုက်ပြီး ဝင်ရောက်ပါ");
-            }
-            const id = "PPW-" + Math.floor(100000 + Math.random() * 900000);
-            st.me = { id, name, phone: raw, password: pass, friends: [], createdAt: Date.now() };
-            await fbPut(`users/${id}`, st.me);
-          }
-
-          saveMe();
-          document.getElementById("authScreen").classList.add("hidden");
-          bootApp();
-        } catch (e) {
-          showErr("အင်တာနက်လိုင်း ပြန်စစ်ပေးပါ");
-        } finally {
-          btn.disabled = false;
-          btn.textContent = "ဝင်ရောက်မည်";
-        }
-      };
-
-      window.openFindOldAccount = async function () {
-        const kw = prompt("သင့်အကောင့်ဟောင်း နာမည် (သို့) ဖုန်းနံပါတ် ရိုက်ထည့်ပါ —");
-        if (!kw || !kw.trim()) return;
-        const q = kw.trim().toLowerCase();
-        const qCore = normPhone(kw);
-        const us = (await fbGet("users").catch(() => null)) || st.users || {};
-        const matches = Object.values(us).filter(u =>
-          u && (u.id || u.uid) && (
-            String(u.name || "").toLowerCase().includes(q) ||
-            String(u.id || u.uid || "").toLowerCase().includes(q) ||
-            (qCore.length >= 5 && normPhone(u.phone || "").includes(qCore))
-          )
-        ).slice(0, 8);
-
-        if (!matches.length) return alert("အကောင့် မတွေ့ပါ — နာမည်အစအန ပြန်ရိုက်ကြည့်ပါ");
-        const pick = matches[0];
-        const uid = pick.id || pick.uid;
-        document.getElementById("authPhone").value = uid;
-        setAuthMode("login");
-        alert(`တွေ့ပါပြီ: ${pick.name} (${uid})\nPassword ရိုက်ပြီး 'ဝင်ရောက်မည်' နှိပ်ပါ။`);
-      };
-
-      const submitBtn = document.getElementById("authSubmitBtn");
-      if (submitBtn && !document.getElementById("btnFindOldAcc")) {
-        const helperBtn = document.createElement("button");
-        helperBtn.id = "btnFindOldAcc";
-        helperBtn.type = "button";
-        helperBtn.onclick = openFindOldAccount;
-        helperBtn.className = "w-full py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sky-400 font-bold text-xs";
-        helperBtn.textContent = "🔎 အကောင့်ဟောင်း ပြန်ရှာရန် (နာမည် / ဖုန်းနံပါတ်)";
-        submitBtn.insertAdjacentElement("afterend", helperBtn);
-      }
-    })();
-
+    }, 15000);
   </script>
 </body>
 </html>
