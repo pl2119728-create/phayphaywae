@@ -198,7 +198,8 @@
     // အပိုဒ် (၂) - FIREBASE REST HELPERS, UTILITIES & MEDIA COMPRESSION
     // =========================================================================
     async function fbGet(path) {
-      const r = await fetch(`${DB}/${path}.json`);
+      const url = path.includes(".json?") ? path : path + ".json";
+      const r = await fetch(`${DB}/${url}`);
       return r.ok ? r.json() : null;
     }
     async function fbPut(path, data) {
@@ -749,7 +750,7 @@
       const btn = document.getElementById("btnSubmitPost");
       if (btn) { btn.disabled = true; btn.textContent = "တင်နေပါသည်..."; }
 
-      const pid = "P-" + Date.now();
+      const pid = "P-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
       const used = {};
       Object.entries(st.postMentions).forEach(([n, id]) => { if (text.includes("@" + n)) used[n] = id; });
 
@@ -758,12 +759,19 @@
         mentions: used, reactions: {}, comments: {}, shares: 0, views: 1, sold: false, createdAt: Date.now()
       };
 
-      st.posts.unshift(p);
+      try {
+        const response = await fbPut(`posts/${pid}`, p);
+        if (!response.ok) throw new Error("HTTP " + response.status);
+      } catch {
+        if (btn) { btn.disabled = false; btn.textContent = "တင်ရန်"; }
+        return toast("ပို့စ်တင်မရပါ။ ပြန်စမ်းပါ။");
+      }
+      st.posts = [p, ...st.posts.filter(post => post.id !== pid)];
       closeModal();
       render();
       saveFastCache();
 
-      await fbPut(`posts/${pid}`, p).catch(() => {});
+
       Object.values(used).forEach(uid => notify(uid, "က ပို့စ်ထဲတွင် သင့်ကို @Mention ခေါ်ထားပါသည်", pid, "mention"));
       playSong("notif");
       toast("✓ ပို့စ်တင်ပြီးပါပြီ");
@@ -1519,7 +1527,8 @@
     async function sendPayload({ text = "", image = "", audio = "", audioDur = 0 }) {
       if (!st.me || (!st.chatUid && !st.activeGroupId)) return;
       const isGrp = Boolean(st.activeGroupId);
-      const rid = isGrp ? st.activeGroupId : canonRid(st.me.id, st.chatUid);
+      const peer = st.chatUid;
+      const rid = isGrp ? st.activeGroupId : canonRid(st.me.id, peer);
       const mid = `M-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
       const m = {
@@ -1551,8 +1560,8 @@
 
         m._status = "sent";
         playSong("message");
-        updateUserChatIndex(rid, isGrp ? rid : st.chatUid, m, { isGroup: isGrp });
-        if (!isGrp && st.chatUid) notify(st.chatUid, "က မက်ဆေ့ချ် ပို့လိုက်သည် 💬", "", "message");
+        updateUserChatIndex(rid, isGrp ? rid : peer, m, { isGroup: isGrp });
+        if (!isGrp && peer) notify(peer, "က မက်ဆေ့ချ် ပို့လိုက်သည် 💬", "", "message");
       } catch (e) {
         m._status = "failed";
       }
@@ -1927,9 +1936,10 @@
     async function syncAll() {
       if (!st.me || !navigator.onLine) return;
       try {
+        const version = feedVersion;
         const [us, ps, ns, sts, reqs] = await Promise.all([
           fbGet("users").catch(() => null),
-          fbGet("posts").catch(() => null),
+          feedStream?.readyState === 1 && feedVersion ? null : fbGet("posts").catch(() => null),
           fbGet(`notifications/${st.me.id}`).catch(() => null),
           fbGet("stories").catch(() => null),
           fbGet(`friendRequests/${st.me.id}`).catch(() => null)
@@ -1939,7 +1949,7 @@
           st.users = { ...st.users, ...us };
           if (st.users[st.me.id]) { st.me = { ...st.me, ...st.users[st.me.id] }; saveMe(); }
         }
-        if (ps && typeof ps === "object") {
+        if (version === feedVersion && ps && typeof ps === "object") {
           st.posts = Object.values(ps).filter(p => p && p.id).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
         }
         if (ns && typeof ns === "object") {
@@ -2419,7 +2429,35 @@
       document.getElementById("modalRoot").innerHTML = "";
     }
 
+    let feedStream;
+    let feedVersion = 0;
+    function watchPosts() {
+      if (feedStream || !window.EventSource) return;
+      feedStream = new EventSource(DB + "/posts.json");
+      let records = Object.create(null);
+      function apply(path, value) {
+        const keys = path.split("/").filter(Boolean);
+        if (!keys.length) { records = value || Object.create(null); return; }
+        if (keys.some(k => ["__proto__", "prototype", "constructor"].includes(k))) return;
+        let obj = records;
+        for (const key of keys.slice(0, -1)) {
+          if (!obj[key] || typeof obj[key] !== "object") obj[key] = {};
+          obj = obj[key];
+        }
+        const last = keys[keys.length - 1];
+        if (value === null) delete obj[last]; else obj[last] = value;
+      }
+      for (const kind of ["put", "patch"]) feedStream.addEventListener(kind, event => {
+        const { path, data } = JSON.parse(event.data);
+        if (kind === "put") apply(path, data);
+        else for (const [key, value] of Object.entries(data || {})) apply(path + "/" + key, value);
+        feedVersion++;
+        st.posts = Object.values(records).filter(p => p && p.id).sort((a,b) => b.createdAt - a.createdAt);
+        if (st.tab === "home" && !st.chatUid && !st.activeGroupId) render();
+      });
+    }
     function bootApp() {
+      watchPosts();
       loadFastCache();
       updateDockHighlight();
       render();
