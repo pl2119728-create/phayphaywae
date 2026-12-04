@@ -208,6 +208,25 @@
       return [String(a), String(b)].sort().join("_");
     }
 
+    // Recognize both the older "__" direct rooms and current "_" rooms.
+    function legacyDirectRoomIds(a, b) {
+      if (!a || !b) return [];
+      const ids = [String(a), String(b)];
+      const reversed = [...ids].reverse();
+      return [...new Set([ids.join("__"), reversed.join("__"), ids.join("_"), reversed.join("_")])];
+    }
+
+    function directPeerFromRoomId(rid, myId) {
+      if (!rid || !myId || /^(GRP_|ESCROW_)/.test(rid)) return "";
+      for (const sep of ["__", "_"]) {
+        const first = myId + sep, last = sep + myId;
+        const peer = rid.startsWith(first) ? rid.slice(first.length)
+          : rid.endsWith(last) ? rid.slice(0, -last.length) : "";
+        if (peer && peer !== myId) return peer;
+      }
+      return "";
+    }
+
     // =========================================================================
     // အပိုဒ် (၂) - FIREBASE REST HELPERS, UTILITIES & MEDIA COMPRESSION
     // =========================================================================
@@ -1290,14 +1309,13 @@
       const isGrp = rid.startsWith("GRP_") || rid.startsWith("ESCROW_");
 
       if (!isGrp && st.chatUid) {
-        const legacyA = `${st.me.id}_${st.chatUid}`;
-        const legacyB = `${st.chatUid}_${st.me.id}`;
-        [legacyA, legacyB].filter(r => r !== rid).forEach(lr => {
+        legacyDirectRoomIds(st.me.id, st.chatUid).filter(r => r !== rid).forEach(lr => {
           fbGet(`chats/${lr}.json?orderBy=%22$key%22&limitToLast=30`).then(data => {
             if (data && typeof data === "object") {
               Object.entries(data).forEach(([mid, m]) => {
                 if (m && typeof m === "object") {
-                  st.chats[rid][mid] = { ...(st.chats[rid][mid] || {}), ...m, id: m.id || mid, _status: "sent" };
+                  // Let the current room win if this message is present in both.
+                  st.chats[rid][mid] = { ...m, id: m.id || mid, _status: "sent", ...(st.chats[rid][mid] || {}) };
                 }
               });
               st.lastMsgHtmlSig = "";
@@ -1926,7 +1944,13 @@
 
         if (shallow && typeof shallow === "object") {
           const myId = String(st.me.id);
-          const myKeys = Object.keys(shallow).filter(rk => rk.includes(myId) || (st.userChats[rk] && st.userChats[rk].isGroup));
+          const myKeys = Object.keys(shallow).filter(rk => {
+            if (/^(GRP_|ESCROW_)/.test(rk)) {
+              return Boolean(st.userChats[rk]?.isGroup) ||
+                (rk.startsWith("ESCROW__") && rk.slice(8).split("__").includes(myId));
+            }
+            return Boolean(directPeerFromRoomId(rk, myId));
+          });
           await Promise.all(myKeys.map(async (rk) => {
             if (st.userChats[rk] && st.userChats[rk].lastAt) return;
             const lastObj = await fbGet(`chats/${rk}.json?orderBy=%22$key%22&limitToLast=1`).catch(() => null);
@@ -1934,7 +1958,7 @@
               const lastMsg = Object.values(lastObj)[0];
               if (lastMsg) {
                 const isGrp = rk.startsWith("GRP_") || rk.startsWith("ESCROW_");
-                const peerId = isGrp ? rk : (rk.split("_").find(id => id !== myId) || "");
+                const peerId = isGrp ? rk : directPeerFromRoomId(rk, myId);
                 const preview = lastMsg.audio ? "🎙️ အသံမက်ဆေ့ချ်" : (lastMsg.image ? "🖼️ ဓာတ်ပုံ" : String(lastMsg.text || "").slice(0, 60));
                 st.userChats[rk] = {
                   rid: rk, peerId, isGroup: isGrp, lastText: preview,
@@ -2280,7 +2304,13 @@
 
       else if (st.tab === "chat") {
         const allRooms = Object.values(st.userChats || {}).sort((a, b) => (Number(b.lastAt) || 0) - (Number(a.lastAt) || 0));
-        const directRooms = allRooms.filter(r => r && !r.isGroup && !String(r.rid || "").startsWith("GRP_") && !String(r.rid || "").startsWith("ESCROW_"));
+        const directRoomsByPeer = new Map();
+        for (const room of allRooms) {
+          if (!room || room.isGroup || /^(GRP_|ESCROW_)/.test(room.rid || "")) continue;
+          const peerId = room.peerId || directPeerFromRoomId(room.rid, String(st.me.id));
+          if (peerId && !directRoomsByPeer.has(peerId)) directRoomsByPeer.set(peerId, { ...room, peerId });
+        }
+        const directRooms = [...directRoomsByPeer.values()];
         const groupRooms = allRooms.filter(r => r && (r.isGroup || String(r.rid || "").startsWith("GRP_") || String(r.rid || "").startsWith("ESCROW_")));
 
         const myFriends = (st.me.friends || []).map(id => uInfo(id));
@@ -2319,7 +2349,7 @@
 
               <div class="space-y-2">
                 ${directRooms.length ? directRooms.map(r => {
-                  const pid = r.peerId || (String(r.rid || "").split("_").find(id => id !== st.me.id) || "");
+                  const pid = r.peerId;
                   const u = uInfo(pid);
                   return `
                     <div onclick="openChat('${pid}')" class="p-3 rounded-2xl bg-[#0f172a] border ${r.unread ? "border-emerald-500/50" : "border-slate-800"} flex items-center gap-3 cursor-pointer">
