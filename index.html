@@ -24,6 +24,12 @@
       to { transform: translateX(0); }
     }
     .animate-drawer { animation: slideRight 0.2s ease-out; }
+    .market-dock { position:fixed; bottom:0; left:0; right:0; z-index:30; width:100%; max-width:36rem; margin:auto; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:center; padding:8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background:#101829; border-top:1px solid #334155; box-shadow:0 -6px 24px #03071255; }
+    .market-dock .nav-btn { position:relative; display:flex; min-width:0; min-height:56px; align-items:center; justify-content:center; flex-direction:column; gap:3px; color:#bac4d3; font-size:12px; font-weight:600; }
+    .dock-orb { position:relative; display:grid; place-items:center; width:38px; height:38px; border-radius:50%; color:#fff; background:radial-gradient(circle at 28% 18%,hsl(var(--h) 88% 76%),transparent 50%),linear-gradient(135deg,hsl(var(--h) 72% 49%),hsl(calc(var(--h) + 34) 75% 30%)); box-shadow:inset 0 0 0 1px #ffffff45; filter:saturate(.62); transition:transform .3s ease,filter .2s; }
+    .nav-btn[aria-current=page] { color:#fff; }
+    .nav-btn[aria-current=page] .dock-orb { transform:translateY(-3px) scale(1.1); filter:saturate(1.1); box-shadow:0 0 0 2px #101829,0 0 0 3px hsl(var(--h) 76% 70%); }
+    body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
   </style>
 </head>
 <body class="min-h-screen pb-24 select-none">
@@ -72,36 +78,33 @@
   <!-- [UI-3] MAIN FEED / TAB CONTAINER -->
   <main id="mainContent" class="max-w-lg mx-auto"></main>
 
-  <!-- [UI-4] BOTTOM DOCK BAR (5 TABS: Home, Friends, +, Chat, Profile) -->
-  <nav class="fixed bottom-0 inset-x-0 z-30 bg-[#0f172a]/95 backdrop-blur border-t border-slate-800 px-2 py-2">
-    <div class="max-w-lg mx-auto grid grid-cols-5 items-center text-center">
-      <button type="button" data-tab="home" onclick="switchTab('home')" class="dock-btn flex flex-col items-center gap-0.5 text-emerald-400">
-        <span class="w-9 h-9 rounded-full bg-emerald-600/20 flex items-center justify-center text-lg">🏠</span>
-        <span class="text-[11px] font-bold">ပင်မ</span>
+  <!-- Bottom navigation restored from Nov 28 -->
+  <nav class="market-dock" aria-label="အောက်ခြေမီနူး">
+      <button type="button" onclick="switchTab('home')" id="nav-home" data-tab="home" aria-current="page" class="nav-btn text-emerald-400">
+        <span class="dock-orb" style="--h:158"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg></span>
+        <span>ပင်မ</span>
       </button>
-      <button type="button" data-tab="friends" onclick="switchTab('friends')" class="dock-btn relative flex flex-col items-center gap-0.5 text-slate-400">
-        <span class="relative w-9 h-9 rounded-full bg-slate-800/80 flex items-center justify-center text-lg">
-          👥
-          <span id="friBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-[10px] font-bold text-white flex items-center justify-center">0</span>
+      <button type="button" onclick="openSearchModal()" id="nav-explore" class="nav-btn text-slate-400">
+        <span class="dock-orb" style="--h:214"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg></span>
+        <span>ရှာဖွေ</span>
+      </button>
+      <div class="flex justify-center">
+        <button type="button" aria-label="အရောင်းပို့စ်တင်ရန်" onclick="openComposerModal('post')" class="flex items-center justify-center w-12 h-12 rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-950/60 active:scale-95 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        </button>
+      </div>
+      <button type="button" onclick="switchTab('chat')" id="nav-chats" data-tab="chat" class="nav-btn text-slate-400">
+        <span class="dock-orb" style="--h:281">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+          <span id="chatBadge" class="hidden absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#101829] text-white text-[10px] font-bold flex items-center justify-center">0</span>
         </span>
-        <span class="text-[11px] font-bold">သူငယ်ချင်း</span>
+        <span>စာတို</span>
       </button>
-      <button type="button" onclick="openComposerModal('post')" class="flex flex-col items-center justify-center">
-        <span class="w-12 h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-2xl font-bold flex items-center justify-center shadow-lg shadow-emerald-600/30 active:scale-95 transition">+</span>
+      <button type="button" onclick="switchTab('profile')" id="nav-profile" data-tab="profile" class="nav-btn text-slate-400">
+        <span class="dock-orb" style="--h:22"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg></span>
+        <span>Profile</span>
       </button>
-      <button type="button" data-tab="chat" onclick="switchTab('chat')" class="dock-btn relative flex flex-col items-center gap-0.5 text-slate-400">
-        <span class="relative w-9 h-9 rounded-full bg-slate-800/80 flex items-center justify-center text-lg">
-          💬
-          <span id="chatBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-[10px] font-bold text-white flex items-center justify-center">0</span>
-        </span>
-        <span class="text-[11px] font-bold">စာတို</span>
-      </button>
-      <button type="button" data-tab="profile" onclick="switchTab('profile')" class="dock-btn flex flex-col items-center gap-0.5 text-slate-400">
-        <span class="w-9 h-9 rounded-full bg-slate-800/80 flex items-center justify-center text-lg">👤</span>
-        <span class="text-[11px] font-bold">Profile</span>
-      </button>
-    </div>
-  </nav>
+    </nav>
 
   <div id="modalRoot"></div>
   <div id="toastBox" class="fixed top-16 inset-x-0 z-[99] flex justify-center pointer-events-none px-4"></div>
@@ -1138,10 +1141,10 @@
         const cu = uInfo(c.authorId);
         return `
           <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-2.5 text-xs flex gap-2">
-            <div onclick="openUserProfile('${cu.id}')" class="cursor-pointer shrink-0">${avatar(cu, isR ? "w-6 h-6 text-[10px]" : "w-7 h-7 text-xs")}</div>
+            <div data-profile-uid="${esc(c.authorId)}" onclick="openUserProfile(this.dataset.profileUid)" class="cursor-pointer shrink-0">${avatar(cu, isR ? "w-6 h-6 text-[10px]" : "w-7 h-7 text-xs")}</div>
             <div class="flex-1 min-w-0">
               <div class="flex items-center justify-between gap-2">
-                <span onclick="openUserProfile('${cu.id}')" class="font-bold text-white cursor-pointer truncate">${esc(cu.name)} ${blueBadge(cu)}</span>
+                <span data-profile-uid="${esc(c.authorId)}" onclick="openUserProfile(this.dataset.profileUid)" class="font-bold text-white cursor-pointer truncate">${esc(cu.name)} ${blueBadge(cu)}</span>
                 <button type="button" onclick="startCmtReply('${p.id}','${rootId}','${cu.id}','${esc(cu.name).replace(/'/g, "\\'")}')" class="text-emerald-400 font-bold shrink-0">Reply</button>
               </div>
               <div class="text-slate-200 mt-0.5 break-words">${isR && c.replyToName ? `<span class="text-sky-400 font-bold mr-1">@${esc(c.replyToName)}</span>` : ""}${esc(c.text)}</div>
@@ -1154,10 +1157,10 @@
         <article id="post-card-${p.id}" class="bg-[#0f172a] border-y sm:border border-slate-800/90 sm:rounded-2xl overflow-hidden">
           <div class="px-3.5 pt-3 pb-2 flex items-start justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
-              <div onclick="openUserProfile('${u.id}')" class="cursor-pointer shrink-0">${avatar(u, "w-10 h-10 text-sm", true)}</div>
+              <div data-profile-uid="${esc(p.authorId)}" onclick="openUserProfile(this.dataset.profileUid)" class="cursor-pointer shrink-0">${avatar(u, "w-10 h-10 text-sm", true)}</div>
               <div class="min-w-0">
                 <div class="flex items-center flex-wrap leading-tight">
-                  <span onclick="openUserProfile('${u.id}')" class="text-[15px] font-bold text-white cursor-pointer truncate max-w-[175px]">${esc(u.name)}</span>
+                  <span data-profile-uid="${esc(p.authorId)}" onclick="openUserProfile(this.dataset.profileUid)" class="text-[15px] font-bold text-white cursor-pointer truncate max-w-[175px]">${esc(u.name)}</span>
                   <span class="ml-1">${blueBadge(u)}</span>
                   ${addFriHtml}
                 </div>
@@ -1827,15 +1830,9 @@
     }
 
     function updateDockHighlight() {
-      document.querySelectorAll(".dock-btn").forEach(b => {
-        const active = b.dataset.tab === st.tab;
-        b.classList.toggle("text-emerald-400", active);
-        b.classList.toggle("text-slate-400", !active);
-        const iconWrap = b.firstElementChild;
-        if (iconWrap) {
-          iconWrap.classList.toggle("bg-emerald-600/20", active);
-          iconWrap.classList.toggle("bg-slate-800/80", !active);
-        }
+      document.querySelectorAll(".market-dock [data-tab]").forEach(button => {
+        if (button.dataset.tab === st.tab) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
       });
     }
 
@@ -1855,10 +1852,12 @@
     }
 
     function openUserProfile(uid) {
+      if (!uid || !st.me) return;
       st.viewProfileUid = uid;
       st.tab = "profile";
       updateDockHighlight();
       render();
+      window.scrollTo(0, 0);
     }
 
     function loadFastCache() {
@@ -1988,7 +1987,7 @@
             </div>
             <div class="space-y-1.5 text-sm font-bold">
               <button type="button" onclick="document.getElementById('ppwDrawer').remove();switchTab('home')" class="w-full p-3 rounded-2xl hover:bg-slate-800 text-left flex items-center gap-3"><span>🏠</span><span>ပင်မစာမျက်နှာ</span></button>
-              <button type="button" onclick="document.getElementById('ppwDrawer').remove();switchTab('friends')" class="w-full p-3 rounded-2xl hover:bg-slate-800 text-left flex items-center gap-3"><span>👥</span><span>သူငယ်ချင်းများ</span></button>
+              <button type="button" onclick="document.getElementById('ppwDrawer').remove();switchTab('friends')" class="w-full p-3 rounded-2xl hover:bg-slate-800 text-left flex items-center gap-3"><span>👥</span><span>သူငယ်ချင်းများ</span><span id="friBadge" class="hidden ml-auto rounded-full bg-rose-600 text-white px-1.5 text-[10px]">0</span></button>
               <button type="button" onclick="document.getElementById('ppwDrawer').remove();openCreateEscrowModal()" class="w-full p-3 rounded-2xl hover:bg-slate-800 text-left text-emerald-400 flex items-center gap-3"><span>🛡️</span><span>ကြားခံ Group ဖွင့်ရန်</span></button>
               <button type="button" onclick="st.soundOn=!st.soundOn;safeLS('ppw_sound',st.soundOn?'1':'0');toast(st.soundOn?'🔊 အသံဖွင့်ထားပါသည်':'🔇 အသံပိတ်ထားပါသည်');document.getElementById('ppwDrawer').remove()" class="w-full p-3 rounded-2xl hover:bg-slate-800 text-left flex items-center gap-3"><span>${st.soundOn ? "🔊" : "🔇"}</span><span>အသိပေးအသံ (${st.soundOn ? "ဖွင့်" : "ပိတ်"})</span></button>
             </div>
@@ -1996,6 +1995,7 @@
           <button type="button" onclick="logoutApp()" class="w-full py-3 rounded-2xl bg-rose-600/20 border border-rose-500/40 text-rose-300 text-xs font-bold">အကောင့်ထွက်မည်</button>
         </div>`;
       document.body.appendChild(ov);
+      updateBadges();
     }
 
     function openSearchModal() {
