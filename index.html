@@ -58,22 +58,33 @@
   </div>
 
   <!-- [UI-2] TOP HEADER BAR -->
-  <header class="sticky top-0 z-30 bg-[#020617]/95 backdrop-blur border-b border-slate-800/80 px-3.5 py-2.5 flex items-center justify-between">
-    <div class="flex items-center gap-2.5">
-      <button type="button" onclick="openDrawerMenu()" class="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-base text-slate-200">☰</button>
-      <div onclick="switchTab('home')" class="flex items-center gap-1.5 cursor-pointer">
-        <span class="text-lg font-extrabold text-emerald-400 tracking-tight">ဖြေးဖြေး ဝယ်</span>
-        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+    <header class="sticky top-0 z-30 bg-[#0b1120]/95 backdrop-blur border-b border-slate-800 px-3.5 py-3 flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="openDrawerMenu()" class="w-10 h-10 rounded-full bg-slate-800/90 hover:bg-slate-700 text-white flex items-center justify-center shrink-0 active:scale-95 transition" title="Menu">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="min-w-0 cursor-pointer" onclick="switchTab('home')">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-lg font-bold text-white leading-tight truncate">ဖြေးဖြေး ဝယ်</h1>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span class="text-xs text-slate-400 font-medium">အရောင်းအဝယ် ပင်မစာမျက်နှာ</span>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openSearchModal()" class="w-10 h-10 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-100 flex items-center justify-center shrink-0 active:scale-95 transition" title="ရှာဖွေရန်">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </button>
+          <button onclick="switchTab('notifications')" class="relative w-10 h-10 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-100 flex items-center justify-center shrink-0 active:scale-95 transition" title="အကြောင်းကြားစာ">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            <span id="notifBadge" class="hidden absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+        </div>
       </div>
-    </div>
-    <div class="flex items-center gap-2">
-      <button type="button" onclick="openSearchModal()" class="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-sm">🔍</button>
-      <button type="button" onclick="switchTab('notifications')" class="relative w-9 h-9 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-sm">
-        🔔
-        <span id="notifBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-[10px] font-bold text-white flex items-center justify-center">0</span>
-      </button>
-    </div>
-  </header>
+    </header>
 
   <!-- [UI-3] MAIN FEED / TAB CONTAINER -->
   <main id="mainContent" class="max-w-lg mx-auto"></main>
@@ -273,7 +284,7 @@
     }
     function blueBadge(u) {
       return (u && (u.blueMark || u.verified || isAdminUser(u)))
-        ? `<span class="text-sky-400 text-xs inline-flex items-center">☑️</span>`
+        ? `<span class="text-sky-400 inline-flex items-center align-middle" title="Bluemark" aria-label="Bluemark"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 1 2.6 3.1 4.1-.2.8 4 3.5 2.1-1.6 3.8 1.6 3.8-3.5 1.9-.8 4-4.1-.4L12 24l-2.6-3.3-4.1.4-.8-4L1 15l1.6-3.5L1 8l3.5-2.1.8-4 4.1.4L12 1Z" transform="translate(1 1) scale(.91)"/><path d="m8.2 12.4 2.4 2.4 5.1-5.4" fill="none" stroke="#082f49" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
         : "";
     }
     function avatar(u, cls = "w-10 h-10 text-sm", showOnline = false) {
@@ -1086,6 +1097,10 @@
         ? `<span class="text-slate-500 mx-1">•</span><button type="button" data-in-card="1" onclick="event.stopPropagation();toggleFriendRequest('${p.authorId}',this)" class="${isReq ? "text-amber-400" : "text-sky-400 hover:text-sky-300"} text-sm font-bold shrink-0">${isReq ? "Requested" : "Add friend"}</button>`
         : "";
 
+      const taggedPerson = p.taggedUserId && p.tagStatus === "approved" ? uInfo(p.taggedUserId) : null;
+      const taggedLabel = taggedPerson ? `<span class="text-xs text-slate-400 ml-1">နှင့်</span><button type="button" data-profile-uid="${esc(p.taggedUserId)}" onclick="openUserProfile(this.dataset.profileUid)" class="text-sky-300 text-sm font-semibold ml-1 min-w-0 truncate">${esc(taggedPerson.name)}</button>` : "";
+      const marketCategory = p.category || p.cat;
+      const marketLabels = p.isReel || p.video || (!marketCategory && !p.price && !p.condition) ? "" : `<div class="px-3.5 pb-2 flex items-center gap-1.5 flex-wrap"><span class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">${p.price ? esc(p.price) : "CB / ညှိနှိုင်း"}</span>${p.condition ? `<span class="px-2.5 py-0.5 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold">${esc(p.condition)}</span>` : ""}</div>`;
       const soldPill = p.sold
         ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-600/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold">Sold</span>`
         : "";
@@ -1154,7 +1169,7 @@
       const rep = st.cmtReply[p.id];
 
       return `
-        <article id="post-card-${p.id}" class="bg-[#0f172a] border-y sm:border border-slate-800/90 sm:rounded-2xl overflow-hidden">
+        <article id="post-card-${p.id}" class="bg-[#111827] border border-slate-800/90 rounded-2xl overflow-hidden">
           <div class="px-3.5 pt-3 pb-2 flex items-start justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
               <div data-profile-uid="${esc(p.authorId)}" onclick="openUserProfile(this.dataset.profileUid)" class="cursor-pointer shrink-0">${avatar(u, "w-10 h-10 text-sm", true)}</div>
@@ -1162,12 +1177,14 @@
                 <div class="flex items-center flex-wrap leading-tight">
                   <span data-profile-uid="${esc(p.authorId)}" onclick="openUserProfile(this.dataset.profileUid)" class="text-[15px] font-bold text-white cursor-pointer truncate max-w-[175px]">${esc(u.name)}</span>
                   <span class="ml-1">${blueBadge(u)}</span>
+                  ${taggedLabel}
                   ${addFriHtml}
                 </div>
                 <div class="text-xs text-slate-400 mt-0.5 flex items-center gap-1">
                   <span>${ago(p.createdAt)}</span>
                   <span>•</span>
                   <span>🌐</span>
+                  ${marketCategory ? `<span class="text-emerald-400 font-semibold">${esc(marketCategory)}</span>` : ""}
                   ${soldPill}
                 </div>
               </div>
@@ -1175,6 +1192,7 @@
             <button type="button" onclick="openPostDotsMenu('${p.id}')" class="w-9 h-9 -mr-1.5 rounded-full hover:bg-slate-800 text-slate-300 text-xl font-bold flex items-center justify-center shrink-0">⋯</button>
           </div>
 
+          ${marketLabels}
           ${caption ? `<div class="px-3.5 pb-2.5 text-[15px] leading-relaxed text-slate-100 whitespace-pre-line">${caption}${isLong ? `... <button type="button" onclick="st.expandedText['${p.id}']=true;render()" class="text-slate-400 font-bold">See more</button>` : ""}</div>` : ""}
 
           ${sharedEmbedHtml}
@@ -2153,48 +2171,46 @@
         el.innerHTML = `
           <div class="space-y-2.5 pb-4">
             <!-- MYDAY BAR -->
-            <div class="bg-[#0f172a] border-b border-slate-800/90 px-3 py-3 flex gap-2.5 overflow-x-auto no-scrollbar">
-              <div onclick="openMyDayComposer()" class="w-24 h-36 rounded-2xl bg-slate-900 border border-slate-700/80 overflow-hidden flex flex-col shrink-0 cursor-pointer">
-                <div class="flex-1 bg-slate-800 flex items-center justify-center overflow-hidden">
-                  ${getUserAvatar(st.me) ? `<img src="${getUserAvatar(st.me)}" class="w-full h-full object-cover opacity-85" />` : `<span class="text-2xl">📸</span>`}
-                </div>
-                <div class="relative bg-[#0f172a] pt-4 pb-2 px-1 text-center">
-                  <span class="absolute -top-3.5 left-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-emerald-600 border-2 border-[#0f172a] text-white font-bold flex items-center justify-center text-sm">+</span>
-                  <div class="text-[11px] font-bold text-white truncate">MyDay တင်</div>
-                </div>
-              </div>
-              ${st.stories.map((s, idx) => {
-                const su = uInfo(s.authorId);
+            <div class="bg-[#111827] border-b border-slate-800/90 px-3.5 py-3 flex gap-3 overflow-x-auto no-scrollbar" aria-label="MyDay">
+              <button type="button" onclick="openMyDayComposer()" class="w-[4.8rem] shrink-0 flex flex-col items-center gap-1.5">
+                <span class="w-[3.9rem] h-[3.9rem] rounded-full border-2 border-dashed border-emerald-500 flex items-center justify-center bg-emerald-500/10 text-emerald-300 text-2xl font-bold">+</span>
+                <span class="text-xs font-semibold text-emerald-300">MyDay</span>
+              </button>
+              ${st.stories.map((story, idx) => {
+                const person = uInfo(story.authorId);
+                const photo = getUserAvatar(person) || story.image;
+                const views = story.viewers && typeof story.viewers === "object" ? Object.keys(story.viewers).length : 0;
                 return `
-                  <div onclick="viewStory(${idx})" class="relative w-24 h-36 rounded-2xl bg-gradient-to-b from-slate-800 to-slate-950 border border-slate-700/80 overflow-hidden shrink-0 cursor-pointer">
-                    ${s.image ? `<img src="${s.image}" class="w-full h-full object-cover" />` : `<div class="w-full h-full p-2 flex items-center justify-center text-center text-[11px] font-bold text-white">${esc((s.text || "").slice(0, 45))}</div>`}
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30"></div>
-                    <div class="absolute top-2 left-2 ring-2 ring-emerald-500 rounded-full">${avatar(su, "w-7 h-7 text-[10px]")}</div>
-                    <div class="absolute bottom-1.5 inset-x-1.5 text-[11px] font-bold text-white truncate">${esc(su.name)}</div>
-                  </div>`;
+                  <button type="button" onclick="viewStory(${idx})" class="w-[4.8rem] shrink-0 flex flex-col items-center gap-1.5">
+                    <span class="relative w-[3.9rem] h-[3.9rem] rounded-full bg-gradient-to-br from-emerald-400 via-cyan-400 to-amber-300 p-[3px] block">
+                      ${photo ? `<img src="${esc(photo)}" alt="" class="w-full h-full rounded-full object-cover border-2 border-slate-800" />` : `<span class="w-full h-full rounded-full bg-slate-800 text-lg font-bold flex items-center justify-center">${esc((person.name || "U").charAt(0))}</span>`}
+                      ${views > 0 ? `<span class="absolute top-0 right-0 bg-slate-950/85 text-teal-100 text-[10px] px-1.5 rounded-full">👁 ${views}</span>` : ""}
+                    </span>
+                    <span class="max-w-full text-xs text-slate-100 truncate">${esc(person.name)}</span>
+                  </button>`;
               }).join("")}
             </div>
 
             <!-- QUICK COMPOSER BAR -->
-            <div class="bg-[#0f172a] border-y sm:border border-slate-800/90 sm:rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5">
-              <div onclick="openUserProfile('${st.me.id}')" class="cursor-pointer shrink-0">${avatar(st.me, "w-9 h-9 text-xs", true)}</div>
-              <button type="button" onclick="openComposerModal('post')" class="flex-1 bg-slate-900 hover:bg-slate-800 border border-slate-700/80 rounded-full px-4 py-2 text-left text-xs text-slate-300 truncate">
-                အရောင်းပို့စ် / Reel တင်...
+            <div class="bg-[#0f172a] border-y border-slate-800/90 px-3.5 py-3 flex items-center gap-2.5">
+              <div onclick="openUserProfile('${st.me.id}')" class="cursor-pointer shrink-0">${avatar(st.me, "w-11 h-11 text-base", true)}</div>
+              <button type="button" onclick="openComposerModal('post')" class="flex-1 min-w-0 bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 rounded-full px-4 py-3 text-left text-sm text-slate-300 truncate">
+                အရောင်းပို့စ်တင်ရန် (Page / YouTube / TikTok)
               </button>
               <button type="button" onclick="openComposerModal('reel')" class="w-9 h-9 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center text-base shrink-0">🎬</button>
               <button type="button" onclick="openComposerModal('post')" class="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center text-base shrink-0">🖼️</button>
             </div>
 
             <!-- CATEGORIES -->
-            <div class="px-3 flex gap-2 overflow-x-auto no-scrollbar">
+            <div class="px-3.5 pb-2.5 flex gap-2 overflow-x-auto no-scrollbar border-b border-slate-800/80">
               ${CATEGORIES.map(c => `
-                <button type="button" onclick="st.cat='${esc(c)}';render()" class="px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 transition ${st.cat === c ? "bg-emerald-600 text-white" : "bg-[#0f172a] border border-slate-800 text-slate-300"}">
+                <button type="button" onclick="st.cat='${esc(c)}';render()" class="px-3.5 py-2 rounded-full text-xs font-bold shrink-0 transition ${st.cat === c ? "bg-emerald-600 text-white" : "bg-slate-800/80 border border-slate-800 text-slate-300"}">
                   ${esc(c)}
                 </button>`).join("")}
             </div>
 
             <!-- POSTS FEED -->
-            <div class="space-y-2.5">
+            <div class="px-3 space-y-3">
               ${filtered.length ? filtered.map(renderPostCard).join("") : `<div class="mx-3 p-10 rounded-2xl bg-[#0f172a] border border-slate-800 text-center text-xs text-slate-400">ဒီအမျိုးအစားထဲ ပို့စ်မရှိသေးပါ</div>`}
             </div>
           </div>`;
