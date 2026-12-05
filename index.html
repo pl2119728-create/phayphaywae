@@ -38,6 +38,14 @@
     .post-reaction-option {width:43px; height:43px; border-radius:50%; display:grid; place-items:center; font-size:24px; line-height:1; background:transparent; touch-action:manipulation;}
     .post-reaction-option:focus-visible, .post-reaction-option[aria-checked="true"] {outline-offset:-2px; outline:2px solid #38bdf8; background:#1e293b;}
     [data-comment-thread]:empty, [data-comment-reply]:empty {display:none;}
+    #modalRoot [data-chat-person] {font-size:1rem; line-height:1.5; overflow-wrap:anywhere;}
+    #msgBox [data-msg-time] {font-size:.75rem; line-height:1.45;}
+    [data-chat-compose] {gap:6px;}
+    [data-chat-compose] > button, [data-chat-compose] > label {min-width:44px; min-height:44px;}
+    [data-chat-compose] > button:last-child {padding-inline:10px;}
+    #msgInp {min-width:0; min-height:44px; padding-inline:11px; font-size:1rem;}
+    #msgBox [data-msg-text] {font-size:1.0625rem; line-height:1.7; overflow-wrap:anywhere;}
+    [data-chat-close] {min-width:44px; min-height:44px;}
   </style>
 </head>
 <body class="min-h-screen pb-24 select-none">
@@ -2068,16 +2076,16 @@
             <div onclick="closeModal();openUserProfile('${u.id}')" class="flex items-center gap-2.5 cursor-pointer">
               ${avatar(u, "w-9 h-9 text-xs", true)}
               <div>
-                <div class="text-sm font-bold text-white flex items-center gap-1">${esc(u.name)} ${blueBadge(u)}</div>
+                <div data-chat-person class="text-sm font-bold text-white flex items-center gap-1">${esc(u.name)} ${blueBadge(u)}</div>
                 ${presenceLabel(uid)}
               </div>
             </div>
-            <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-full bg-slate-800 text-white text-sm font-bold">✕</button>
+            <button type="button" data-chat-close onclick="closeModal()" class="w-9 h-9 rounded-full bg-slate-800 text-white text-sm font-bold" aria-label="ပိတ်ရန်">✕</button>
           </div>
           <div id="msgBox" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div>
           <div id="msgActionBar"></div>
           <div id="replyBar" class="hidden px-3.5 py-2 bg-[#0f172a] border-t border-slate-800 flex items-center justify-between text-xs"></div>
-          <div class="p-2.5 bg-[#0f172a] border-t border-slate-800 flex items-center gap-2">
+          <div data-chat-compose class="p-2.5 bg-[#0f172a] border-t border-slate-800 flex items-center gap-2">
             <button id="micBtn" type="button" onclick="toggleVoiceRec()" class="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0">🎙️</button>
             <label class="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0 cursor-pointer">
               🖼️
@@ -2117,13 +2125,13 @@
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               ${canClose ? `<button type="button" onclick="closeEscrowGroup('${gid}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold">✅ ပြီးဆုံး</button>` : ""}
-              <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-full bg-slate-800 text-white text-sm font-bold">✕</button>
+              <button type="button" data-chat-close onclick="closeModal()" class="w-9 h-9 rounded-full bg-slate-800 text-white text-sm font-bold" aria-label="ပိတ်ရန်">✕</button>
             </div>
           </div>
           <div id="msgBox" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div>
           <div id="msgActionBar"></div>
           <div id="replyBar" class="hidden px-3.5 py-2 bg-[#0f172a] border-t border-slate-800 flex items-center justify-between text-xs"></div>
-          <div class="p-2.5 bg-[#0f172a] border-t border-slate-800 flex items-center gap-2">
+          <div data-chat-compose class="p-2.5 bg-[#0f172a] border-t border-slate-800 flex items-center gap-2">
             <button id="micBtn" type="button" onclick="toggleVoiceRec()" class="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0">🎙️</button>
             <label class="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0 cursor-pointer">
               🖼️
@@ -2538,8 +2546,8 @@
               ${repHtml}
               ${imgHtml}
               ${audHtml}
-              ${m.text ? `<div class="whitespace-pre-line break-words">${esc(m.text)}</div>` : ""}
-              <div class="text-[10px] text-right opacity-75 mt-0.5">${agoShort(m.createdAt)} ${tick}</div>
+              ${m.text ? `<div data-msg-text class="whitespace-pre-line break-words">${esc(m.text)}</div>` : ""}
+              <div data-msg-time class="text-[10px] text-right opacity-75 mt-0.5">${agoShort(m.createdAt)} ${tick}</div>
               ${rx ? `<div class="absolute -bottom-2.5 ${me ? "left-2" : "right-2"} bg-slate-800 border border-slate-600 rounded-full px-1.5 text-xs">${rx}</div>` : ""}
             </div>
           </div>`;
