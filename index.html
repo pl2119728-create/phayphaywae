@@ -319,9 +319,76 @@
         ? `<span class="text-sky-400 inline-flex items-center align-middle" title="Bluemark" aria-label="Bluemark"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 1 2.6 3.1 4.1-.2.8 4 3.5 2.1-1.6 3.8 1.6 3.8-3.5 1.9-.8 4-4.1-.4L12 24l-2.6-3.3-4.1.4-.8-4L1 15l1.6-3.5L1 8l3.5-2.1.8-4 4.1.4L12 1Z" transform="translate(1 1) scale(.91)"/><path d="m8.2 12.4 2.4 2.4 5.1-5.4" fill="none" stroke="#082f49" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
         : "";
     }
+    const PRESENCE_FRESH_MS = 35000;
+    const presenceCache = new Map();
+    let presenceClockOffset = 0, presencePending = false, presencePoll = false;
+    function validPresenceId(id) { return typeof id === "string" && /^[A-Za-z0-9_-]{1,160}$/.test(id); }
+    function presenceDisplay(uid, now = Date.now() + presenceClockOffset, viewerOnline = navigator.onLine) {
+      const stamp = presenceCache.get(uid);
+      if (!stamp) return { active:false, text:"Last seen မသိရသေး" };
+      const age = now - stamp;
+      if (viewerOnline && age >= -5000 && age < PRESENCE_FRESH_MS) return {active:true,text:"Active now"};
+      if (age < -5000) return {active:false,text:"Last seen မသိရသေး"};
+      const time = age < 60000 ? "ခုနက" : ago(stamp - presenceClockOffset);
+      return {active:false,text:"Last seen • " + time};
+    }
+    function presenceLabel(uid) {
+      if (!validPresenceId(uid)) return "";
+      const p = presenceDisplay(uid);
+      return `<div data-presence-label="${uid}" class="text-[11px] ${p.active ? "text-emerald-400" : "text-slate-400"}">${p.text}</div>`;
+    }
+    function paintPresence() {
+      document.querySelectorAll("[data-presence-label]").forEach(node => {
+        const p = presenceDisplay(node.dataset.presenceLabel);
+        if (node.textContent !== p.text) node.textContent = p.text;
+        node.classList.toggle("text-emerald-400",p.active);
+        node.classList.toggle("text-slate-400",!p.active);
+      });
+      document.querySelectorAll("[data-presence-dot]").forEach(node => {
+        const p = presenceDisplay(node.dataset.presenceDot);
+        node.classList.toggle("hidden",!p.active);
+      });
+    }
+    async function presenceRequest(uid, renew) {
+      const ac = new AbortController(), timer = setTimeout(() => ac.abort(),6000);
+      const sentAt = Date.now();
+      try {
+        const url = `${DB}/webPresence/${uid}/lastSeen.json`;
+        const options = { signal:ac.signal, cache:"no-store" };
+        if (renew) Object.assign(options,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({".sv":"timestamp"})});
+        const res = await fetch(url,options);
+        if (!res.ok) return;
+        const stamp = await res.json();
+        if (!Number.isFinite(stamp) || stamp <= 0) return;
+        if (renew) presenceClockOffset = stamp - Math.round((sentAt + Date.now()) / 2);
+        const prior = presenceCache.get(uid) || 0;
+        if (stamp >= prior) presenceCache.set(uid,stamp);
+      } catch (e) {
+        // A failed heartbeat must never keep an account online.
+      } finally { clearTimeout(timer); paintPresence(); }
+    }
+    async function renewPresence() {
+      const uid = st.me?.id;
+      if (!validPresenceId(uid) || document.hidden || !navigator.onLine || presencePending) return;
+      presencePending = true;
+      try { await presenceRequest(uid,true); } finally { presencePending=false; }
+    }
+    async function refreshVisiblePresence() {
+      if (!st.me || document.hidden || !navigator.onLine || presencePoll) return;
+      const labels = [...document.querySelectorAll("[data-presence-label]")].map(n=>n.dataset.presenceLabel);
+      const dots = [...document.querySelectorAll("[data-presence-dot]")].filter(n=>{
+        const box=n.parentElement.getBoundingClientRect();
+        return box.height > 0 && box.bottom >= 0 && box.top < window.innerHeight;
+      }).map(n=>n.dataset.presenceDot);
+      const ids = [...new Set([...labels,...dots])].filter(id=>validPresenceId(id) && id!==st.me.id).slice(0,4);
+      if (!ids.length) return;
+      presencePoll=true;
+      try { await Promise.all(ids.map(id=>presenceRequest(id,false))); } finally {presencePoll=false;}
+    }
     function avatar(u, cls = "w-10 h-10 text-sm", showOnline = false) {
       const img = getUserAvatar(u);
-      const dot = showOnline ? `<span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[#0f172a]"></span>` : "";
+      const uid = u?.id || u?.uid;
+      const dot = showOnline && validPresenceId(uid) ? `<span aria-hidden="true" data-presence-dot="${uid}" class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[#0f172a] ${presenceDisplay(uid).active ? "" : "hidden"}"></span>` : "";
       if (img && String(img).length > 10) {
         return `<div class="relative shrink-0"><img src="${img}" class="${cls} rounded-full object-cover border border-slate-700" />${dot}</div>`;
       }
@@ -1471,7 +1538,7 @@
               ${avatar(u, "w-9 h-9 text-xs", true)}
               <div>
                 <div class="text-sm font-bold text-white flex items-center gap-1">${esc(u.name)} ${blueBadge(u)}</div>
-                <div class="text-[11px] text-emerald-400">Active • Real-time</div>
+                ${presenceLabel(uid)}
               </div>
             </div>
             <button type="button" onclick="closeModal()" class="w-9 h-9 rounded-full bg-slate-800 text-white text-sm font-bold">✕</button>
@@ -1493,6 +1560,7 @@
       bindSwipeReply();
       renderMsgs();
       startRoomStream(rid);
+      refreshVisiblePresence();
     }
 
     function openGroupChat(gid) {
@@ -2557,6 +2625,7 @@
                   <h2 class="text-lg font-extrabold text-white flex items-center justify-center gap-1">${esc(u.name)} ${blueBadge(u)}</h2>
                   <div onclick="if(navigator.clipboard)navigator.clipboard.writeText('${esc(uid)}');toast('User ID ကူးပြီးပါပြီ')" class="text-xs text-slate-400 font-mono mt-0.5 cursor-pointer">${esc(uid)} 📋</div>
                   ${u.bio ? `<p class="text-xs text-slate-300 mt-2 max-w-xs mx-auto">${esc(u.bio)}</p>` : ""}
+                  ${presenceLabel(uid)}
                   ${telegram ? `<a href="${esc(telegram.href)}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-sky-500/15 border border-sky-500/40 text-sky-300 text-sm font-bold">✈️ Telegram: ${esc(telegram.label)}</a>` : ""}
                 </div>
 
@@ -2627,7 +2696,22 @@
       render();
       syncAll();
       syncInbox();
+      restartPresenceCheck();
     }
+
+    function restartPresenceCheck() {
+      paintPresence();
+      if (!document.hidden && navigator.onLine) {
+        renewPresence();
+        refreshVisiblePresence();
+      }
+    }
+    window.addEventListener("online",restartPresenceCheck);
+    window.addEventListener("offline",paintPresence);
+    document.addEventListener("visibilitychange",restartPresenceCheck);
+    setInterval(renewPresence,12000);
+    setInterval(refreshVisiblePresence,10000);
+    setInterval(paintPresence,2000);
 
     if (!st.me || !st.me.id) {
       document.getElementById("authScreen").classList.remove("hidden");
