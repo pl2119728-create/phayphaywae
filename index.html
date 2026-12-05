@@ -33,6 +33,10 @@
     body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
     .post-action {height:44px; padding:0 4px; border:1px solid #334155; border-radius:9999px; background:#1e293b; color:#e2e8f0; display:flex; justify-content:center; align-items:center; gap:4px; font-size:12px; font-weight:700; touch-action:manipulation;}
     .post-action.post-reaction-selected {border-color:#38bdf8; color:#7dd3fc;}
+    [data-post-reaction] {touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;}
+    .post-reaction-menu {position:fixed; z-index:65; display:flex; align-items:center; gap:4px; padding:4px; border-radius:9999px; border:1px solid #475569; background:#0f172a; box-shadow:0 5px 20px #0007;}
+    .post-reaction-option {width:43px; height:43px; border-radius:50%; display:grid; place-items:center; font-size:24px; line-height:1; background:transparent; touch-action:manipulation;}
+    .post-reaction-option:focus-visible, .post-reaction-option[aria-checked="true"] {outline-offset:-2px; outline:2px solid #38bdf8; background:#1e293b;}
     [data-comment-thread]:empty, [data-comment-reply]:empty {display:none;}
   </style>
 </head>
@@ -136,8 +140,10 @@
       { key: "haha", icon: "😂", label: "Haha" },
       { key: "wow", icon: "😮", label: "Wow" },
       { key: "sad", icon: "😢", label: "Sad" },
-      { key: "angry", icon: "😡", label: "Angry" }
+      { key: "angry", icon: "😡", label: "Angry" },
+      { key: "middle", icon: "🖕", label: "Middle finger" }
     ];
+    const PICKER_REACTIONS = ["like","love","haha","middle"].map(key=>REACTIONS.find(r=>r.key===key));
     const MSG_RX = ["❤️", "😂", "😮", "😢", "😡", "👍"];
     const WAVE_H = [35, 65, 45, 90, 55, 100, 75, 40, 85, 95, 60, 45, 80, 100, 70, 50, 85, 60, 40, 75, 50, 35];
 
@@ -168,7 +174,7 @@
     };
 
     let _roomES = null, _activeStreamRid = "";
-    let _recorder = null, _recChunks = [], _recAt = 0;
+    let voiceCapture = null, chatDelivery = null;
     let _playingAudio = null, _playingMid = null, _actx = null;
 
     function safeLS(k, val) {
@@ -234,9 +240,9 @@
     // =========================================================================
     // အပိုဒ် (၂) - FIREBASE REST HELPERS, UTILITIES & MEDIA COMPRESSION
     // =========================================================================
-    async function fbGet(path) {
+    async function fbGet(path, options) {
       const url = path.includes(".json?") ? path : path + ".json";
-      const r = await fetch(`${DB}/${url}`);
+      const r = await fetch(`${DB}/${url}`,options);
       return r.ok ? r.json() : null;
     }
     async function fbPut(path, data) {
@@ -1062,7 +1068,9 @@
       const previous = getPostReactionInfo(p).myKey, next = previous === rKey ? "" : rKey;
       const patch = {};
       for (const r of REACTIONS) {
-        if (p.reactions?.[r.key]?.[uid] && r.key !== next) patch[`${r.key}/${uid}`] = null;
+        // Clear every other reaction for this account in the same atomic update, even
+        // if another device selected one after this tab last received the feed.
+        if (r.key !== next) patch[`${r.key}/${uid}`] = null;
       }
       if (next) patch[`${next}/${uid}`] = true;
       if (!Object.keys(patch).length) return;
@@ -1090,6 +1098,145 @@
       }
     }
 
+    // The choice strip is fixed over the feed so it never adds height or shifts the post.
+    let reactionMenu = null, reactionAnchor = null, reactionPress = null, blockReactionClick = null;
+    function postReactionButton(target) { return target?.closest?.("[data-post-reaction]"); }
+    function currentPostReaction(pid) {
+      const post = st.posts.find(row=>row && row.id===pid);
+      const key = post ? getPostReactionInfo(post).myKey : "";
+      return REACTIONS.find(r=>r.key===key) || null;
+    }
+    function refreshMainReaction(btn,reaction) {
+      const active = Boolean(reaction);
+      const pressed = String(active);
+      if (btn.getAttribute("aria-pressed")!==pressed) btn.setAttribute("aria-pressed",pressed);
+      btn.classList.toggle("post-reaction-selected",active);
+      const icon = btn.querySelector("[data-post-reaction-icon]");
+      const label = btn.querySelector("[data-post-reaction-label]");
+      const nextIcon = reaction?.icon || "👍", nextLabel = reaction?.label || "Like";
+      if (icon && icon.textContent!==nextIcon) icon.textContent=nextIcon;
+      const buttonLabel = reaction?.key === "middle" ? "Reacted" : nextLabel;
+      if (label && label.textContent!==buttonLabel) label.textContent=buttonLabel;
+      if (btn.getAttribute("aria-label")!==nextLabel) btn.setAttribute("aria-label",nextLabel);
+    }
+    function cancelReactionPress() {
+      if (!reactionPress) return;
+      clearTimeout(reactionPress.timer);
+      reactionPress = null;
+    }
+    function closeReactionMenu(restoreFocus = false) {
+      reactionMenu?.remove();
+      reactionMenu = null;
+      const anchor = reactionAnchor;
+      reactionAnchor = null;
+      anchor?.setAttribute("aria-expanded","false");
+      if (restoreFocus && anchor?.isConnected) anchor.focus({preventScroll:true});
+    }
+    function showReactionMenu(anchor, keyboard = false) {
+      if (!anchor?.isConnected || !st.me || reactionAnchor===anchor) return;
+      closeReactionMenu();
+      reactionAnchor=anchor;
+      const pid=anchor.dataset.pid;
+      const selected=currentPostReaction(pid);
+      const menu=document.createElement("div");
+      menu.id="ppw-post-reaction-menu";
+      menu.className="post-reaction-menu";
+      menu.setAttribute("role","menu");
+      menu.setAttribute("aria-label","Post reactions");
+      for (const r of PICKER_REACTIONS) {
+        const btn=document.createElement("button");
+        btn.type="button";
+        btn.className="post-reaction-option";
+        btn.setAttribute("role","menuitemradio");
+        btn.setAttribute("aria-label",r.label);
+        btn.setAttribute("aria-checked",String(selected?.key===r.key));
+        btn.tabIndex=-1;
+        btn.textContent=r.icon;
+        btn.addEventListener("click",()=>{
+          closeReactionMenu(keyboard);
+          setReaction(pid,r.key);
+        });
+        menu.appendChild(btn);
+      }
+      menu.addEventListener("keydown",event=>{
+        const options=[...menu.querySelectorAll("button")];
+        const idx=options.indexOf(document.activeElement);
+        let next;
+        if (event.key==="ArrowRight" || event.key==="ArrowDown") next=(idx+1)%options.length;
+        if (event.key==="ArrowLeft" || event.key==="ArrowUp") next=(idx-1+options.length)%options.length;
+        if (event.key==="Home") next=0;
+        if (event.key==="End") next=options.length-1;
+        if (next===undefined) return;
+        event.preventDefault();
+        options[next]?.focus({preventScroll:true});
+      });
+      reactionMenu=menu;
+      document.body.appendChild(menu);
+      anchor.setAttribute("aria-expanded","true");
+      const box=anchor.getBoundingClientRect(), gap=6;
+      const left=Math.max(gap,Math.min(box.left,document.documentElement.clientWidth-menu.offsetWidth-gap));
+      const top=box.top >= menu.offsetHeight+gap ? box.top-menu.offsetHeight-gap : box.bottom+gap;
+      menu.style.left=left+"px";
+      menu.style.top=Math.max(gap,Math.min(top,document.documentElement.clientHeight-menu.offsetHeight-gap))+"px";
+      if (keyboard) (menu.querySelector('[aria-checked="true"]') || menu.firstElementChild)?.focus({preventScroll:true});
+    }
+    function tapPostReaction(btn,event) {
+      if (blockReactionClick === btn) {
+        blockReactionClick=null;
+        return;
+      }
+      if (reactionAnchor===btn) {closeReactionMenu();return;}
+      const selected=currentPostReaction(btn.dataset.pid);
+      setReaction(btn.dataset.pid,selected?.key || "like");
+    }
+    function bindPostReactionPicker() {
+      document.addEventListener("pointerdown",event=>{
+        const btn=postReactionButton(event.target);
+        if (reactionMenu && !reactionMenu.contains(event.target) && reactionAnchor!==btn) closeReactionMenu();
+        if (blockReactionClick) blockReactionClick=null; // a fresh press is never swallowed
+        cancelReactionPress();
+        if (!btn || event.button!==0 || event.isPrimary===false) return;
+        const press={id:event.pointerId,x:event.clientX,y:event.clientY,btn,timer:null};
+        press.timer=setTimeout(()=>{
+          if (reactionPress!==press || !press.btn.isConnected) return;
+          blockReactionClick=press.btn;
+          showReactionMenu(press.btn);
+        },480);
+        reactionPress=press;
+      },true);
+      document.addEventListener("pointermove",event=>{
+        const p=reactionPress;
+        if (p && p.id===event.pointerId && Math.hypot(p.x-event.clientX,p.y-event.clientY)>10) cancelReactionPress();
+      },true);
+      for (const name of ["pointerup","pointercancel"]) document.addEventListener(name,event=>{
+        if (reactionPress?.id===event.pointerId) cancelReactionPress();
+      },true);
+      document.addEventListener("contextmenu",event=>{
+        const btn=postReactionButton(event.target);
+        if (!btn) return;
+        event.preventDefault();
+        if (event.pointerType && event.pointerType!=="mouse" && !reactionPress && reactionAnchor!==btn) return;
+        if (reactionPress) blockReactionClick=btn;
+        cancelReactionPress();
+        showReactionMenu(btn,event.pointerType==="mouse" || !event.pointerType);
+      });
+      document.addEventListener("keydown",event=>{
+        const btn=postReactionButton(event.target);
+        if (event.key==="Escape" && reactionMenu) {event.preventDefault(); closeReactionMenu(true);return;}
+        if (event.key==="Tab" && reactionMenu) {closeReactionMenu(true);return;}
+        if (btn && (event.key==="ArrowDown" || event.key==="ContextMenu" || (event.shiftKey && event.key==="F10"))) {
+          event.preventDefault();
+          blockReactionClick=null;
+          showReactionMenu(btn,true);
+        } else if (btn && (event.key==="Enter" || event.key===" ")) blockReactionClick=null;
+      });
+      document.addEventListener("click",event=>{
+        if (reactionMenu && !reactionMenu.contains(event.target) && reactionAnchor!==postReactionButton(event.target)) closeReactionMenu();
+      },true);
+      window.addEventListener("scroll",()=>{cancelReactionPress();closeReactionMenu();},{passive:true});
+      window.addEventListener("resize",()=>closeReactionMenu());
+    }
+
     function syncInteractionHtml(node, next) {
       if (node && node.dataset.interactionHtml !== next) {
         node.innerHTML = next;
@@ -1102,12 +1249,10 @@
       if (!card) return;
       const rx = getPostReactionInfo(p);
       const stats = card.querySelector("[data-reaction-stats]");
-      if (stats) stats.textContent = `${rx.usedIcons.join("") || "👍"} ${rx.total} ဦး`;
-      for (const btn of card.querySelectorAll("[data-post-reaction]")) {
-        const active = rx.myKey === btn.dataset.postReaction;
-        btn.setAttribute("aria-pressed", String(active));
-        btn.classList.toggle("post-reaction-selected", active);
-      }
+      const summary = `${rx.usedIcons.join("") || "👍"} ${rx.total} ဦး`;
+      if (stats && stats.textContent !== summary) stats.textContent = summary;
+      const btn = card.querySelector("[data-post-reaction]");
+      if (btn) refreshMainReaction(btn,REACTIONS.find(r=>r.key===rx.myKey) || null);
       const count = Object.values(p.comments || {}).filter(Boolean).length;
       const countNode = card.querySelector("[data-comment-total]");
       if (countNode) {
@@ -1124,7 +1269,7 @@
 
     function applyPostBackgroundUpdate() {
       const visiblePanels = document.querySelectorAll("#mainContent [data-comment-panel]:not([hidden])");
-      if (!visiblePanels.length) {
+      if (!visiblePanels.length && !reactionMenu) {
         render();
         return;
       }
@@ -1427,6 +1572,7 @@
         : (p.image ? `<img onclick="openImageViewer(this.src)" src="${p.image}" class="w-full max-h-[520px] object-cover bg-slate-950 cursor-zoom-in" />` : "");
 
       const rxInfo = getPostReactionInfo(p);
+      const myReaction = REACTIONS.find(r=>r.key===rxInfo.myKey);
       const cmtCount = Object.values(p.comments || {}).filter(Boolean).length;
       const shCount = Number(p.shares || 0);
 
@@ -1468,9 +1614,8 @@
             </div>
           </div>
 
-          <div class="px-3 py-2.5 grid grid-cols-4 gap-1.5">
-            <button type="button" data-pid="${esc(p.id)}" data-post-reaction="like" aria-label="Like" aria-pressed="${rxInfo.myKey === "like"}" onclick="setReaction(this.dataset.pid,'like')" oncontextmenu="return false" class="post-action ${rxInfo.myKey === "like" ? "post-reaction-selected" : ""}"><span class="text-base leading-none">👍</span><span>Like</span></button>
-            <button type="button" data-pid="${esc(p.id)}" data-post-reaction="love" aria-label="Love" aria-pressed="${rxInfo.myKey === "love"}" onclick="setReaction(this.dataset.pid,'love')" oncontextmenu="return false" class="post-action ${rxInfo.myKey === "love" ? "post-reaction-selected" : ""}"><span class="text-base leading-none">❤️</span><span>Love</span></button>
+          <div class="px-3 py-2.5 grid grid-cols-3 gap-1.5">
+            <button type="button" data-pid="${esc(p.id)}" data-post-reaction="primary" aria-label="${myReaction?.label || "Like"}" aria-pressed="${Boolean(myReaction)}" aria-haspopup="menu" aria-expanded="false" aria-keyshortcuts="ArrowDown Shift+F10" onclick="tapPostReaction(this,event)" class="post-action ${myReaction ? "post-reaction-selected" : ""}"><span aria-hidden="true" class="text-base leading-none" data-post-reaction-icon>${myReaction?.icon || "👍"}</span><span data-post-reaction-label>${myReaction?.key === "middle" ? "Reacted" : myReaction?.label || "Like"}</span></button>
             <button type="button" data-pid="${esc(p.id)}" data-comment-toggle aria-label="မှတ်ချက်များ" aria-expanded="${Boolean(st.openCmt[p.id])}" onclick="togglePostComments(this.dataset.pid)" class="post-action"><span class="text-base leading-none">💬</span><span data-comment-button-label>${cmtCount || "မန့်"}</span></button>
             <button type="button" onclick="openFbShareSheet('${p.id}')" class="post-action"><span class="text-base leading-none">↪️</span><span>${shCount || "Share"}</span></button>
           </div>
@@ -1629,6 +1774,8 @@
             unreadInboxLive=true;
             st.userChats={...st.userChats,...unreadInboxRows};
             refreshUnreadDisplay();
+            hintActiveRoomDelivery();
+            refreshInboxRecents();
           } catch(e) {}
         }
         for (const mode of ["put","patch"]) stream.addEventListener(mode,event=>{
@@ -1667,7 +1814,127 @@
       }
     }
 
+    let inboxRecents = "", inboxRecentsTimer = null;
+    function refreshInboxRecents() {
+      const signature=JSON.stringify(Object.entries(unreadRows()).filter(([,r])=>r && typeof r==="object")
+        .map(([id,r])=>[id,r.lastMid,r.lastAt,r.lastText,r.peerId,r.groupTitle,r.closed,r.members]));
+      if (signature===inboxRecents) return;
+      inboxRecents=signature;
+      if (st.tab!=="chat" || activeRidNow() || inboxRecentsTimer!==null) return;
+      const uid=st.me?.id;
+      inboxRecentsTimer=setTimeout(()=>{
+        inboxRecentsTimer=null;
+        if (st.me?.id===uid && st.tab==="chat" && !activeRidNow()) render();
+      },40);
+    }
+    const CHAT_REST_BOOT_MS = 900;
+    const CHAT_REST_RETRY_MS = 3000;
+    const CHAT_INDEX_HINT_MS = 500;
+    function roomDeliveryCurrent(state) {
+      return Boolean(state && chatDelivery === state && st.me?.id === state.uid && activeRidNow() === state.rid);
+    }
+    function roomDeliveryOnline(state) {
+      return roomDeliveryCurrent(state) && navigator.onLine && !document.hidden;
+    }
+    function mergeCatchup(state, records, makeSound = false) {
+      if (!roomDeliveryCurrent(state) || !records || typeof records !== "object") return;
+      const chat=st.chats[state.rid] || (st.chats[state.rid]={});
+      let changed=false, incoming=false;
+      for (const [mid,msg] of Object.entries(records)) {
+        if (!validInboxKey(mid) || !msg || typeof msg !== "object") continue;
+        if (!Object.hasOwn(chat,mid)) {
+          chat[mid]={...msg,id:mid,_status:"sent"};
+          changed=true;
+          incoming ||= msg.senderId !== st.me.id;
+        } else if (chat[mid].senderId === st.me.id && chat[mid]._status !== "sent") {
+          // A slow write may have reached the database even if its HTTP response was lost.
+          Object.assign(chat[mid],msg,{id:mid,_status:"sent"});
+          changed=true;
+        }
+      }
+      if (changed) {
+        if (incoming && makeSound && !document.hidden) playSong("message");
+        renderMsgs();
+        rememberReadReceipts(state.rid);
+      }
+    }
+    function scheduleRoomRest(state, delay = CHAT_REST_RETRY_MS) {
+      if (!roomDeliveryCurrent(state) || state.restTimer !== null) return;
+      state.restTimer=setTimeout(()=>{
+        state.restTimer=null;
+        if (roomDeliveryOnline(state) && (!state.hasSnapshot || !state.streamFresh || _roomES?.readyState !== 1)) readRoomTail(state);
+      },delay);
+    }
+    async function getRoomDelivery(state,path) {
+      if (!roomDeliveryOnline(state)) return null;
+      const ctrl=new AbortController();
+      const timer=setTimeout(()=>ctrl.abort(),5000);
+      state.controllers.set(ctrl,timer);
+      try {return await fbGet(path,{signal:ctrl.signal,cache:"no-store"});}
+      finally {clearTimeout(timer);state.controllers.delete(ctrl);}
+    }
+    async function readRoomTail(state, force = false) {
+      if (!roomDeliveryOnline(state) || state.reading) return;
+      if (!force && state.hasSnapshot && state.streamFresh && _roomES?.readyState === 1) return;
+      state.reading=true;
+      try {
+        const limit=state.hasSnapshot ? 20 : 40;
+        const rows=await getRoomDelivery(state,`chats/${state.rid}.json?orderBy=%22$key%22&limitToLast=${limit}`);
+        if (!roomDeliveryOnline(state)) return;
+        if (rows && typeof rows==="object") state.hasSnapshot=true;
+        mergeCatchup(state,rows);
+        rememberReadReceipts(state.rid);
+      } catch(e) {} finally {
+        state.reading=false;
+        if (roomDeliveryOnline(state) && (!state.streamFresh || _roomES?.readyState!==1)) scheduleRoomRest(state);
+        else if (force) hintActiveRoomDelivery();
+      }
+    }
+    function hintActiveRoomDelivery() {
+      const state=chatDelivery;
+      if (!roomDeliveryOnline(state)) return;
+      const row=unreadRows()[state.rid];
+      if (!row || typeof row!=="object") return;
+      for (const id of [row.lastMid,...Object.keys(row.unreadMids || {}).reverse()]) {
+        if (!validInboxKey(id) || st.chats[state.rid]?.[id] || state.hints.has(id) || state.hints.size>=4) continue;
+        const timer=setTimeout(async()=>{
+          if (!roomDeliveryOnline(state) || st.chats[state.rid]?.[id]) {state.hints.delete(id);return;}
+          try {
+            const msg=await getRoomDelivery(state,`chats/${state.rid}/${id}`);
+            if (roomDeliveryOnline(state) && msg?.senderId) mergeCatchup(state,{[id]:msg},true);
+          } catch(e) {} finally {state.hints.delete(id);}
+        },CHAT_INDEX_HINT_MS);
+        state.hints.set(id,timer);
+      }
+    }
+    function resumeActiveRoom() {
+      if (document.hidden || !navigator.onLine || !st.me) return;
+      const rid=activeRidNow();
+      if (!rid) return;
+      if (!roomDeliveryCurrent(chatDelivery) || !_roomES || _roomES.readyState===2) startRoomStream(rid);
+      if (roomDeliveryCurrent(chatDelivery)) readRoomTail(chatDelivery,true);
+    }
+    function stopChatDelivery() {
+      const state=chatDelivery;
+      chatDelivery=null;
+      if (!state) return;
+      if (state.restTimer!==null) clearTimeout(state.restTimer);
+      if (state.retryTimer!==null) clearTimeout(state.retryTimer);
+      for (const timer of state.hints.values()) clearTimeout(timer);
+      for (const [ctrl,timer] of state.controllers) {clearTimeout(timer);ctrl.abort();}
+      state.controllers.clear();
+    }
+    function cancelVoiceCapture() {
+      const take=voiceCapture;
+      if (!take) return;
+      take.cancelled=true;
+      voiceCapture=null;
+      try {if (take.rec?.state==="recording") take.rec.stop();} catch(e) {}
+      take.stream?.getTracks().forEach(track=>track.stop());
+    }
     function closeChatRoom() {
+      stopChatDelivery();
+      cancelVoiceCapture();
       if (_roomES) { try { _roomES.close(); } catch (e) {} _roomES = null; }
       _activeStreamRid = "";
       st.chatUid = null;
@@ -1677,10 +1944,13 @@
     }
 
     function startRoomStream(rid) {
-      if (!st.me || !rid || !navigator.onLine) return;
+      if (!st.me || !rid || !navigator.onLine || activeRidNow() !== rid) return;
       if (_activeStreamRid === rid && _roomES && _roomES.readyState !== 2) return;
+      stopChatDelivery();
       if (_roomES) { try { _roomES.close(); } catch (e) {} _roomES = null; }
       _activeStreamRid = rid;
+      const state={rid,uid:st.me.id,streamFresh:false,hasSnapshot:false,reading:false,restTimer:null,retryTimer:null,hints:new Map(),controllers:new Map()};
+      chatDelivery=state;
 
       if (!st.chats[rid]) st.chats[rid] = {};
       const isGrp = rid.startsWith("GRP_") || rid.startsWith("ESCROW_");
@@ -1688,14 +1958,13 @@
       if (!isGrp && st.chatUid) {
         legacyDirectRoomIds(st.me.id, st.chatUid).filter(r => r !== rid).forEach(lr => {
           fbGet(`chats/${lr}.json?orderBy=%22$key%22&limitToLast=30`).then(data => {
-            if (data && typeof data === "object") {
+            if (roomDeliveryCurrent(state) && data && typeof data === "object") {
               Object.entries(data).forEach(([mid, m]) => {
                 if (m && typeof m === "object") {
                   // Let the current room win if this message is present in both.
                   st.chats[rid][mid] = { ...m, id: m.id || mid, _status: "sent", ...(st.chats[rid][mid] || {}) };
                 }
               });
-              st.lastMsgHtmlSig = "";
               renderMsgs();
               rememberReadReceipts(rid);
             }
@@ -1704,6 +1973,9 @@
       }
 
       const handleEvent = (path, data, isInitial) => {
+        if (!roomDeliveryCurrent(state)) return;
+        state.streamFresh=true;
+        state.hasSnapshot=true;
         if (!st.chats[rid]) st.chats[rid] = {};
         let incomingNew = false;
 
@@ -1711,7 +1983,7 @@
           if (data && typeof data === "object") {
             const hadKeys = Object.keys(st.chats[rid]).length > 0;
             Object.entries(data).forEach(([mid, m]) => {
-              if (!m || typeof m !== "object") return;
+              if (!validInboxKey(mid) || !m || typeof m !== "object") return;
               if (!st.chats[rid][mid] && hadKeys && !isInitial && m.senderId !== st.me.id) incomingNew = true;
               st.chats[rid][mid] = { ...(st.chats[rid][mid] || {}), ...m, id: m.id || mid, _status: "sent" };
             });
@@ -1719,7 +1991,7 @@
         } else {
           const segs = path.split("/").filter(Boolean);
           const mid = segs[0];
-          if (!mid) return;
+          if (!validInboxKey(mid) || segs.some(k=>!validInboxKey(k))) return;
           if (segs.length === 1) {
             if (data === null) delete st.chats[rid][mid];
             else if (typeof data === "object") {
@@ -1738,8 +2010,7 @@
           }
         }
 
-        if (incomingNew) playSong("message");
-        st.lastMsgHtmlSig = "";
+        if (incomingNew && !document.hidden) playSong("message");
         renderMsgs();
         rememberReadReceipts(rid);
       };
@@ -1768,14 +2039,19 @@
         });
 
         es.onerror = () => {
-          if (_roomES === es && es.readyState === 2) {
-            _activeStreamRid = "";
-            setTimeout(() => {
-              if ((st.chatUid || st.activeGroupId) && navigator.onLine) startRoomStream(rid);
-            }, 3000);
+          if (_roomES !== es || !roomDeliveryCurrent(state)) return;
+          state.streamFresh=false;
+          if (roomDeliveryOnline(state)) readRoomTail(state);
+          if (es.readyState===2 && state.retryTimer===null) {
+            state.retryTimer=setTimeout(()=>{
+              state.retryTimer=null;
+              if (roomDeliveryOnline(state) && _roomES===es) startRoomStream(rid);
+            },CHAT_REST_RETRY_MS);
           }
         };
       } catch (e) {}
+      scheduleRoomRest(state,CHAT_REST_BOOT_MS);
+      hintActiveRoomDelivery();
     }
 
     function openChat(uid) {
@@ -1952,27 +2228,27 @@
       st.lastMsgHtmlSig = "";
       renderMsgs();
 
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), audio ? 30000 : 10000);
       try {
         const payload = { ...m };
         delete payload._status;
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 10000);
         const res = await fetch(`${DB}/chats/${rid}/${mid}.json`, {
           method: "PUT", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload), signal: ctrl.signal
         });
-        clearTimeout(t);
         if (!res.ok) throw new Error("HTTP");
-
+        if (st.me?.id !== m.senderId) return;
         m._status = "sent";
+        if (st.chats[rid]?.[mid]) st.chats[rid][mid]._status="sent";
         playSong("message");
         updateUserChatIndex(rid, isGrp ? rid : peer, m, { isGroup: isGrp });
         if (!isGrp && peer) notify(peer, "က မက်ဆေ့ချ် ပို့လိုက်သည် 💬", "", "message");
       } catch (e) {
-        m._status = "failed";
-      }
-      st.lastMsgHtmlSig = "";
-      renderMsgs();
+        // A room SSE receipt is more authoritative than a delayed timeout response.
+        if (st.me?.id === m.senderId && st.chats[rid]?.[mid]?._status !== "sent") m._status = "failed";
+      } finally { clearTimeout(t); }
+      if (st.me?.id === m.senderId && activeRidNow()===rid) renderMsgs();
     }
 
     function sendTextMsg() {
@@ -1991,55 +2267,107 @@
       sendPayload({ image: dataUrl });
     }
 
+    function voiceTypePreference() {
+      const choices=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"];
+      return choices.find(type=>typeof MediaRecorder.isTypeSupported==="function" && MediaRecorder.isTypeSupported(type)) || "";
+    }
     async function toggleVoiceRec() {
-      const btn = document.getElementById("micBtn");
-      if (_recorder && _recorder.state === "recording") {
-        _recorder.stop();
-        if (btn) { btn.textContent = "🎙️"; btn.classList.remove("bg-rose-600"); }
+      const button = document.getElementById("micBtn");
+      const ongoing = voiceCapture;
+      if (ongoing) {
+        if (ongoing.rec?.state==="recording") {
+          button && (button.disabled=true);
+          ongoing.rec.stop();
+        }
         return;
       }
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        _recChunks = [];
-        _recAt = Date.now();
-        _recorder = new MediaRecorder(stream);
-        _recorder.ondataavailable = e => { if (e.data.size > 0) _recChunks.push(e.data); };
-        _recorder.onstop = () => {
-          stream.getTracks().forEach(t => t.stop());
-          const dur = Math.max(1, Math.round((Date.now() - _recAt) / 1000));
-          const reader = new FileReader();
-          reader.onloadend = () => sendPayload({ audio: reader.result, audioDur: dur });
-          reader.readAsDataURL(new Blob(_recChunks, { type: "audio/webm" }));
-        };
-        _recorder.start();
-        if (btn) { btn.textContent = "⏹️"; btn.classList.add("bg-rose-600"); }
-        toast("🎙️ အသံဖမ်းနေပါသည် — ပြန်နှိပ်လျှင် ပို့ပါမည်");
-      } catch (e) {
-        toast("Microphone ခွင့်ပြုချက် လိုအပ်ပါသည်");
+      const rid=activeRidNow(), uid=st.me?.id;
+      if (!rid || !uid) return;
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder!=="function") return toast("ဒီ browser မှာ အသံဖမ်းလို့မရသေးပါ");
+      const take={rid,uid,stream:null,rec:null,cancelled:false};
+      voiceCapture=take;
+      if (button) button.disabled=true;
+      function validTake() {return voiceCapture===take && !take.cancelled && st.me?.id===uid && activeRidNow()===rid;}
+      function finish() {
+        take.stream?.getTracks().forEach(t=>t.stop());
+        if (voiceCapture===take) voiceCapture=null;
+        if (button) {button.disabled=false;button.textContent="🎙️";button.classList.remove("bg-rose-600");}
       }
+      try {
+        take.stream=await navigator.mediaDevices.getUserMedia({audio:true});
+        if (!validTake()) {finish();return;}
+        const requested=voiceTypePreference();
+        try {take.rec=new MediaRecorder(take.stream,{...(requested?{mimeType:requested}:{}),audioBitsPerSecond:24000});}
+        catch(e) {take.rec=new MediaRecorder(take.stream);}
+        const chunks=[];
+        const started=Date.now();
+        take.rec.ondataavailable=e=>{if(e.data.size>0)chunks.push(e.data);};
+        take.rec.onerror=()=>{const show=validTake();take.cancelled=true;finish();if(show)toast("အသံဖမ်းလို့မရသေးပါ");};
+        take.rec.onstop=()=>{
+          take.stream?.getTracks().forEach(t=>t.stop());
+          if (!validTake() || !chunks.length) {finish();return;}
+          const dur=Math.max(1,Math.round((Date.now()-started)/1000));
+          const type=chunks.find(c=>c.type)?.type || take.rec.mimeType || requested;
+          const blob=new Blob(chunks,type?{type}:{});
+          const reader=new FileReader();
+          reader.onerror=()=>{const show=validTake();finish();if(show)toast("အသံမက်ဆေ့ချ် ပြင်လို့မရသေးပါ");};
+          reader.onload=()=>{
+            const okay=validTake(), audio=reader.result;
+            finish();
+            if (okay && typeof audio==="string" && blob.size) sendPayload({audio,audioDur:dur});
+          };
+          reader.readAsDataURL(blob);
+        };
+        take.rec.start();
+        if (button) {button.disabled=false;button.textContent="⏹️";button.classList.add("bg-rose-600");}
+        toast("🎙️ အသံဖမ်းနေပါသည် — ပြန်နှိပ်လျှင် ပို့ပါမည်");
+      } catch(e) {
+        const show=validTake();finish();
+        if(show)toast("Microphone ခွင့်နဲ့ browser ကို စစ်ကြည့်ပါ");
+      }
+    }
+
+    function voicePlaybackURL(raw) {
+      if (typeof raw!=="string" || !raw.startsWith("data:")) return raw;
+      const split=raw.indexOf(",");
+      if(split<0 || !raw.slice(0,split).endsWith(";base64"))return raw;
+      try {
+        const prefix=atob(raw.slice(split+1,split+25));
+        let type="";
+        if (prefix.startsWith("OggS")) type="audio/ogg";
+        else if (prefix.slice(0,4)==="RIFF" && prefix.slice(8,12)==="WAVE") type="audio/wav";
+        else if (prefix.slice(4,8)==="ftyp") type="audio/mp4";
+        else if (prefix.charCodeAt(0)===26 && prefix.charCodeAt(1)===69 && prefix.charCodeAt(2)===223 && prefix.charCodeAt(3)===163) type="audio/webm";
+        return type ? "data:"+type+";base64,"+raw.slice(split+1) : raw;
+      } catch(e) {return raw;}
     }
 
     function toggleVoicePlay(mid, rid) {
       const m = st.chats[rid] && st.chats[rid][mid];
       if (!m || !m.audio) return;
-      const btn = document.getElementById("aud-btn-" + mid);
-
-      if (_playingMid === mid && _playingAudio) {
-        if (!_playingAudio.paused) { _playingAudio.pause(); if (btn) btn.textContent = "▶"; }
-        else { _playingAudio.play(); if (btn) btn.textContent = "⏸"; }
+      const button=()=>document.getElementById("aud-btn-"+mid);
+      if (_playingMid===mid && _playingAudio && !_playingAudio.paused) {
+        _playingAudio.pause();
+        if(button())button().textContent="▶";
         return;
       }
-      if (_playingAudio) {
-        _playingAudio.pause();
-        const ob = document.getElementById("aud-btn-" + _playingMid);
-        if (ob) ob.textContent = "▶";
+      let aud=_playingMid===mid ? _playingAudio : null;
+      if (!aud) {
+        if (_playingAudio) {
+          _playingAudio.pause();
+          const old=document.getElementById("aud-btn-"+_playingMid);if(old)old.textContent="▶";
+        }
+        aud=new Audio(voicePlaybackURL(m.audio));
+        _playingAudio=aud;
+        _playingMid=mid;
+        aud.onended=()=>{if(_playingAudio===aud){if(button())button().textContent="▶";_playingMid=null;_playingAudio=null;}};
       }
-      const aud = new Audio(m.audio);
-      _playingAudio = aud;
-      _playingMid = mid;
-      if (btn) btn.textContent = "⏸";
-      aud.onended = () => { const b = document.getElementById("aud-btn-" + mid); if (b) b.textContent = "▶"; _playingMid = null; };
-      aud.play().catch(() => {});
+      if(button())button().textContent="⏳";
+      aud.play().then(()=>{
+        if(_playingAudio===aud && !aud.paused && button())button().textContent="⏸";
+      }).catch(()=>{
+        if(_playingAudio===aud){if(button())button().textContent="▶";toast("ဒီအသံမက်ဆေ့ချ်ကို ဖွင့်လို့မရသေးပါ");}
+      });
     }
 
     function activeRidNow() {
@@ -2179,18 +2507,20 @@
         .filter(m => m && m.id && m.id !== "_preview")
         .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
 
-      const sig = ms.map(m => `${m.id}_${m._status || "s"}_${m.reactions ? Object.values(m.reactions).join("") : ""}`).join("|");
+      const sig = JSON.stringify(ms.map(m=>[m.id,m._status,m.text,m.deletedForAll, m.image?.length,m.audio?.length,m.audioDur,m.reactions]));
       if (sig === st.lastMsgHtmlSig) return;
       st.lastMsgHtmlSig = sig;
 
       const isGrp = Boolean(st.activeGroupId);
+      const oldTop=box.scrollTop || 0;
+      const nearEnd=!box.clientHeight || box.scrollHeight-box.clientHeight-oldTop<90;
 
       box.innerHTML = ms.length ? ms.map(m => {
         const me = m.senderId === st.me.id;
         const sender = uInfo(m.senderId);
         const tick = me ? (m._status === "sending" ? "⏳" : (m._status === "failed" ? "⚠️" : "✓")) : "";
         const audHtml = m.audio
-          ? `<div onclick="event.stopPropagation();toggleVoicePlay('${m.id}','${rid}')" class="flex items-center gap-2 min-w-[190px] py-0.5"><button id="aud-btn-${m.id}" type="button" class="w-8 h-8 rounded-full bg-black/25 flex items-center justify-center text-xs">▶</button><div class="flex-1 flex items-center justify-between gap-[2px] h-6">${WAVE_H.map(h => `<span class="w-[2.5px] rounded-full bg-white/85" style="height:${Math.round(h * 0.22)}px"></span>`).join("")}</div><span class="text-xs font-mono font-bold">${fmtS(m.audioDur || 1)}</span></div>`
+          ? `<div onclick="event.stopPropagation();toggleVoicePlay('${m.id}','${rid}')" class="flex items-center gap-2 min-w-[190px] py-0.5"><button id="aud-btn-${m.id}" type="button" class="w-8 h-8 rounded-full bg-black/25 flex items-center justify-center text-xs">${_playingMid === m.id && !_playingAudio?.paused ? "⏸" : "▶"}</button><div class="flex-1 flex items-center justify-between gap-[2px] h-6">${WAVE_H.map(h => `<span class="w-[2.5px] rounded-full bg-white/85" style="height:${Math.round(h * 0.22)}px"></span>`).join("")}</div><span class="text-xs font-mono font-bold">${fmtS(m.audioDur || 1)}</span></div>`
           : "";
         const imgHtml = m.image
           ? `<img onclick="event.stopPropagation();openImageViewer(this.src)" src="${m.image}" class="max-w-[230px] max-h-60 rounded-xl object-cover mb-1 cursor-zoom-in" />`
@@ -2215,7 +2545,7 @@
           </div>`;
       }).join("") : `<div class="text-center text-xs text-slate-500 py-12">စတင် စကားပြောနိုင်ပါပြီ 👋</div>`;
 
-      box.scrollTop = box.scrollHeight;
+      box.scrollTop = nearEnd ? box.scrollHeight : oldTop;
     }
 
     // =========================================================================
@@ -2265,7 +2595,7 @@
     const APP_BACK_KEY = "ppwInAppBackV1";
     function hasAppOverlay() {
       return Boolean(document.getElementById("modalRoot")?.firstElementChild ||
-        document.getElementById("ppwDrawer") || st.chatUid || st.activeGroupId);
+        document.getElementById("ppwDrawer") || reactionMenu || st.chatUid || st.activeGroupId);
     }
     function syncAppBackEntry() {
       if (!st.me || typeof history === "undefined") return;
@@ -2276,6 +2606,7 @@
       }
     }
     function handleWebAppBack() {
+      if (reactionMenu) {closeReactionMenu(true);return;}
       if (!st.me || (st.tab === "home" && !hasAppOverlay())) return;
       document.getElementById("ppwDrawer")?.remove();
       closeModal();
@@ -2422,6 +2753,20 @@
       } catch (e) {}
     }
 
+    function sameFeedJson(a,b) {
+      if (a === b) return true;
+      if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+      const keys = Object.keys(a);
+      return keys.length === Object.keys(b).length && keys.every(key=>Object.prototype.hasOwnProperty.call(b,key) && sameFeedJson(a[key],b[key]));
+    }
+
+    function sameFeedPostStructure(a,b) {
+      if (!a || !b) return a === b;
+      const displayKeys = post=>Object.keys(post).filter(key=>key !== "reactions" && key !== "comments");
+      const keys = displayKeys(a);
+      return keys.length === displayKeys(b).length && keys.every(key=>Object.prototype.hasOwnProperty.call(b,key) && sameFeedJson(a[key],b[key]));
+    }
+
     async function syncAll() {
       if (!st.me || !navigator.onLine) return;
       try {
@@ -2435,24 +2780,37 @@
           fbGet("myday.json?orderBy=%22%24key%22&limitToLast=50").catch(() => undefined)
         ]);
 
+        const keepFeedAnchors = st.tab === "home" || st.tab === "profile";
+        let structuralChange = false, interactionChanges = [];
         if (us && typeof us === "object") {
+          if (keepFeedAnchors) structuralChange ||= Object.keys(us).some(uid=>!sameFeedJson(st.users[uid],us[uid]));
           st.users = { ...st.users, ...us };
           if (st.users[st.me.id]) { st.me = { ...st.me, ...st.users[st.me.id] }; saveMe(); }
         }
         if (version === feedVersion && ps && typeof ps === "object") {
-          st.posts = Object.values(ps).filter(p => p && p.id).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+          const nextPosts = Object.values(ps).filter(p => p && p.id).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+          if (keepFeedAnchors && !structuralChange) {
+            structuralChange = st.posts.length !== nextPosts.length || nextPosts.some((p,i)=>!sameFeedPostStructure(st.posts[i],p));
+            if (!structuralChange) interactionChanges = nextPosts.filter((p,i)=>!sameFeedJson(st.posts[i].reactions,p.reactions) || !sameFeedJson(st.posts[i].comments,p.comments));
+          }
+          st.posts = nextPosts;
         }
         if (ns && typeof ns === "object") {
           st.notifs = Object.values(ns).filter(Boolean).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
         }
         if (sts || legacyStories) {
-          st.stories = mergeStories(sts || st.stories, legacyStories || st.stories);
+          const nextStories = mergeStories(sts || st.stories, legacyStories || st.stories);
+          if (keepFeedAnchors) structuralChange ||= !sameFeedJson(st.stories,nextStories);
+          st.stories = nextStories;
         }
         st.inReqs = (reqs && typeof reqs === "object") ? reqs : {};
 
         updateBadges();
         saveFastCache();
-        if (!st.chatUid && !st.activeGroupId) applyPostBackgroundUpdate();
+        if (!st.chatUid && !st.activeGroupId) {
+          if (!keepFeedAnchors || structuralChange) applyPostBackgroundUpdate();
+          else for (const p of interactionChanges) refreshPostInteractions(p);
+        }
       } catch (e) {}
     }
 
@@ -2704,6 +3062,7 @@
     }
 
     function render() {
+      if (reactionMenu) closeReactionMenu();
       const el = document.getElementById("mainContent");
       if (!el || !st.me) return;
 
@@ -2997,11 +3356,28 @@
       }
       for (const kind of ["put", "patch"]) feedStream.addEventListener(kind, event => {
         const { path, data } = JSON.parse(event.data);
-        if (kind === "put") apply(path, data);
-        else for (const [key, value] of Object.entries(data || {})) apply(path + "/" + key, value);
+        const updates = kind === "put" ? [[path,data]] : Object.entries(data || {}).map(([key,value])=>[path + "/" + key,value]);
+        if (!updates.length) return;
+        const interactionIds = new Set();
+        for (const [target,value] of updates) {
+          const [pid,section] = target.split("/").filter(Boolean);
+          if (pid && (section === "reactions" || section === "comments") && Object.prototype.hasOwnProperty.call(records,pid)) interactionIds.add(pid);
+          apply(target,value);
+        }
+        const interactionsOnly = interactionIds.size > 0 && updates.every(([target])=>{
+          const [pid,section] = target.split("/").filter(Boolean);
+          return interactionIds.has(pid) && (section === "reactions" || section === "comments");
+        });
         feedVersion++;
         st.posts = Object.values(records).filter(p => p && p.id).sort((a,b) => b.createdAt - a.createdAt);
-        if ((st.tab === "home" || st.tab === "profile") && !st.chatUid && !st.activeGroupId) applyPostBackgroundUpdate();
+        if ((st.tab !== "home" && st.tab !== "profile") || st.chatUid || st.activeGroupId) return;
+        // The Like/heart write echoes through Firebase. Patching the controls in place
+        // keeps the touched button, scroll anchor, and any media attached.
+        if (interactionsOnly) {
+          for (const pid of interactionIds) if (records[pid]?.id) refreshPostInteractions(records[pid]);
+        } else {
+          applyPostBackgroundUpdate();
+        }
       });
     }
     function bootApp() {
@@ -3024,10 +3400,11 @@
     }
     window.addEventListener("popstate",handleWebAppBack);
     bindAppBackEntry();
+    bindPostReactionPicker();
     window.addEventListener("online",restartPresenceCheck);
-    window.addEventListener("online",()=>{watchUnreadInbox();refreshUnreadDisplay();});
+    window.addEventListener("online",()=>{watchUnreadInbox();refreshUnreadDisplay();resumeActiveRoom();});
     document.addEventListener("visibilitychange",()=>{
-      if (!document.hidden) {watchUnreadInbox();refreshUnreadDisplay();}
+      if (!document.hidden) {watchUnreadInbox();refreshUnreadDisplay();resumeActiveRoom();}
     });
     window.addEventListener("offline",paintPresence);
     document.addEventListener("visibilitychange",restartPresenceCheck);
