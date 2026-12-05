@@ -26,10 +26,14 @@
     .animate-drawer { animation: slideRight 0.2s ease-out; }
     .market-dock { position:fixed; bottom:0; left:0; right:0; z-index:30; width:100%; max-width:36rem; margin:auto; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); align-items:center; padding:8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background:#101829; border-top:1px solid #334155; box-shadow:0 -6px 24px #03071255; }
     .market-dock .nav-btn { position:relative; display:flex; min-width:0; min-height:56px; align-items:center; justify-content:center; flex-direction:column; gap:3px; color:#bac4d3; font-size:12px; font-weight:600; }
-    .dock-orb { position:relative; display:grid; place-items:center; width:38px; height:38px; border-radius:50%; color:#fff; background:radial-gradient(circle at 28% 18%,hsl(var(--h) 88% 76%),transparent 50%),linear-gradient(135deg,hsl(var(--h) 72% 49%),hsl(calc(var(--h) + 34) 75% 30%)); box-shadow:inset 0 0 0 1px #ffffff45; filter:saturate(.62); transition:transform .3s ease,filter .2s; }
-    .nav-btn[aria-current=page] { color:#fff; }
-    .nav-btn[aria-current=page] .dock-orb { transform:translateY(-3px) scale(1.1); filter:saturate(1.1); box-shadow:0 0 0 2px #101829,0 0 0 3px hsl(var(--h) 76% 70%); }
+    .market-dock .dock-orb { position:relative; display:grid; place-items:center; width:36px; height:34px; color:inherit; }
+    .market-dock .nav-btn, .market-dock .nav-btn *, .market-dock .nav-add { animation:none !important; transition:none !important; }
+    .market-dock .nav-btn[aria-current="page"] { color:#34d399; box-shadow:inset 0 2px currentColor; }
+    .market-dock .nav-btn:focus-visible { outline:2px solid #34d399; outline-offset:-2px; }
     body { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+    .post-action {height:44px; padding:0 4px; border:1px solid #334155; border-radius:9999px; background:#1e293b; color:#e2e8f0; display:flex; justify-content:center; align-items:center; gap:4px; font-size:12px; font-weight:700; touch-action:manipulation;}
+    .post-action.post-reaction-selected {border-color:#38bdf8; color:#7dd3fc;}
+    [data-comment-thread]:empty, [data-comment-reply]:empty {display:none;}
   </style>
 </head>
 <body class="min-h-screen pb-24 select-none">
@@ -95,12 +99,12 @@
         <span class="dock-orb" style="--h:158"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg></span>
         <span>ပင်မ</span>
       </button>
-      <button type="button" onclick="openSearchModal()" id="nav-explore" class="nav-btn text-slate-400">
+      <button type="button" onclick="switchTab('friends')" id="nav-explore" data-tab="friends" class="nav-btn text-slate-400">
         <span class="dock-orb" style="--h:214"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg></span>
         <span>ရှာဖွေ</span>
       </button>
       <div class="flex justify-center">
-        <button type="button" aria-label="အရောင်းပို့စ်တင်ရန်" onclick="openComposerModal('post')" class="flex items-center justify-center w-12 h-12 rounded-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-950/60 active:scale-95 transition">
+        <button type="button" aria-label="အရောင်းပို့စ်တင်ရန်" onclick="openComposerModal('post')" class="nav-add flex items-center justify-center w-10 h-10 rounded-full bg-emerald-600 text-white">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
         </button>
       </div>
@@ -769,11 +773,29 @@
     }
 
     // POST / REEL COMPOSER & ⋯ MENU
+    const REEL_OWNER_ID = "PPW-565435";
+    const REEL_MIN_AGE_DAYS = 90;
+    const REEL_DAY_MS = 86400000;
+    function reelPostEligibility(account, now = Date.now()) {
+      if (account?.id === REEL_OWNER_ID) return {allowed:true,daysLeft:0};
+      const joined = Number(account?.createdAt);
+      if (!Number.isFinite(joined) || joined <= 0 || joined > now) return {allowed:false,daysLeft:null};
+      const daysLeft = Math.max(0,Math.ceil((joined + REEL_MIN_AGE_DAYS*REEL_DAY_MS - now)/REEL_DAY_MS));
+      return {allowed:daysLeft === 0,daysLeft};
+    }
+    function reelWaitMessage(result) {
+      return result.daysLeft === null ? "အကောင့်ဖွင့်ရက်ကို အတည်မပြုနိုင်သေးပါ။ Reel မတင်နိုင်သေးပါ။" :
+        `Reel တင်ဖို့ အကောင့်သက်တမ်း ၉၀ ရက် ပြည့်ရမယ်။ နောက် ${result.daysLeft.toLocaleString("my-MM")} ရက် စောင့်ပါ။`;
+    }
     function openComposerModal(mode = "post") {
-      st.postMentions = {};
+      if (!st.me) return;
+      const eligibility = reelPostEligibility(st.me);
+      if (mode === "reel" && !eligibility.allowed) return toast(reelWaitMessage(eligibility));
+      st.postMentions = Object.create(null);
       window._tmpPostImg = "";
       window._tmpPostVid = "";
-      const defaultCat = mode === "reel" ? "🎬 Reels" : (st.cat !== "အားလုံး" ? st.cat : "Facebook Page");
+      const defaultCat = mode === "reel" ? "🎬 Reels" :
+        (st.cat !== "အားလုံး" && (st.cat !== "🎬 Reels" || eligibility.allowed) ? st.cat : "Facebook Page");
 
       document.getElementById("modalRoot").innerHTML = `
         <div onclick="closeModal()" class="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-3">
@@ -784,7 +806,7 @@
                 <div>
                   <div class="text-sm font-bold text-white">${esc(st.me.name)}</div>
                   <select id="postCatSel" class="mt-0.5 bg-slate-900 border border-slate-700 rounded-lg px-2 py-0.5 text-[11px] text-emerald-400 font-bold">
-                    ${CATEGORIES.filter(c => c !== "အားလုံး").map(c => `<option value="${esc(c)}" ${c === defaultCat ? "selected" : ""}>${esc(c)}</option>`).join("")}
+                    ${CATEGORIES.filter(c => c !== "အားလုံး" && (c !== "🎬 Reels" || eligibility.allowed)).map(c => `<option value="${esc(c)}" ${c === defaultCat ? "selected" : ""}>${esc(c)}</option>`).join("")}
                   </select>
                 </div>
               </div>
@@ -799,10 +821,10 @@
                 🖼️ ဓာတ်ပုံ
                 <input type="file" accept="image/*" class="hidden" onchange="handlePostMedia(this,'img')" />
               </label>
-              <label class="px-3 py-1.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold cursor-pointer">
+              ${eligibility.allowed ? `<label class="px-3 py-1.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold cursor-pointer">
                 🎬 Reel / ဗီဒီယို
                 <input type="file" accept="video/*" class="hidden" onchange="handlePostMedia(this,'vid')" />
-              </label>
+              </label>` : `<span class="text-xs text-slate-400">🎬 ${esc(reelWaitMessage(eligibility))}</span>`}
             </div>
 
             <div id="mentionBox" class="hidden bg-slate-900 border border-sky-500/40 rounded-2xl p-2 space-y-1 max-h-36 overflow-y-auto"></div>
@@ -826,16 +848,21 @@
       const box = document.getElementById("postMediaPreview");
       const inner = document.getElementById("postMediaInner");
 
+      const uploader = st.me?.id;
       if (type === "img") {
         const dataUrl = await compressImage(f, 1080, 0.8);
+        if (!inp.isConnected || st.me?.id !== uploader) return;
         window._tmpPostImg = dataUrl;
         window._tmpPostVid = "";
         inner.innerHTML = `<img src="${dataUrl}" class="w-full max-h-64 object-cover rounded-2xl border border-slate-700" />`;
         box.classList.remove("hidden");
       } else {
+        const eligibility = reelPostEligibility(st.me);
+        if (!eligibility.allowed) { inp.value = ""; return toast(reelWaitMessage(eligibility)); }
         if (f.size > 14 * 1024 * 1024) return toast("ဗီဒီယိုဖိုင် 14MB အောက်သာ တင်နိုင်ပါသည်");
         toast("ဗီဒီယို ပြင်ဆင်နေပါသည်...");
         const dataUrl = await fileToDataUrl(f);
+        if (!inp.isConnected || st.me?.id !== uploader) return;
         window._tmpPostVid = dataUrl;
         window._tmpPostImg = "";
         document.getElementById("postCatSel").value = "🎬 Reels";
@@ -854,7 +881,7 @@
     function triggerAtMention() {
       const ta = document.getElementById("postTxt");
       if (!ta) return;
-      const pos = ta.selectionStart || ta.value.length;
+      const pos = ta.selectionStart ?? ta.value.length;
       const ins = (pos > 0 && !/\s$/.test(ta.value.slice(0, pos))) ? " @" : "@";
       ta.value = ta.value.slice(0, pos) + ins + ta.value.slice(pos);
       ta.setSelectionRange(pos + ins.length, pos + ins.length);
@@ -868,36 +895,49 @@
       const m = ta.value.slice(0, ta.selectionStart).match(/@([^\s@]*)$/);
       if (!m) { box.classList.add("hidden"); return; }
       const kw = m[1].toLowerCase();
-      const fri = (st.me.friends || []).map(id => uInfo(id)).filter(u => !kw || (u.name || "").toLowerCase().includes(kw));
+      const ids = Array.isArray(st.me?.friends) ? st.me.friends : [];
+      const fri = ids.filter(id => validPresenceId(id) && !restoreBlocked(id))
+        .map(id => ({...uInfo(id), id})).filter(u => u.name && (!kw || u.name.toLowerCase().includes(kw)));
       box.innerHTML = fri.length
-        ? fri.map(u => `<button type="button" onclick="pickMention('${u.id}','${esc(u.name).replace(/'/g, "\\'")}')" class="w-full p-2 rounded-xl hover:bg-slate-800 flex items-center gap-2 text-left">${avatar(u, "w-7 h-7 text-xs")}<span class="text-sm font-bold text-white">${esc(u.name)}</span></button>`).join("")
+        ? fri.map(u => `<button type="button" data-mention-uid="${esc(u.id)}" data-mention-name="${esc(u.name)}" onpointerdown="event.preventDefault()" onclick="pickMention(this.dataset.mentionUid,this.dataset.mentionName)" class="w-full p-2 rounded-xl hover:bg-slate-800 flex items-center gap-2 text-left">${avatar(u, "w-7 h-7 text-xs")}<span class="text-sm font-bold text-white">${esc(u.name)}</span></button>`).join("")
         : `<div class="text-xs text-slate-400 p-1.5">👥 Friend ဖြစ်ပြီးသားသူသာ Mention ခေါ်နိုင်သည်</div>`;
       box.classList.remove("hidden");
     }
 
     function pickMention(uid, name) {
       const ta = document.getElementById("postTxt");
+      if (!ta || !(Array.isArray(st.me?.friends) && st.me.friends.includes(uid)) || !validPresenceId(uid) || restoreBlocked(uid)) return;
       const pos = ta.selectionStart;
-      ta.value = ta.value.slice(0, pos).replace(/@([^\s@]*)$/, `@${name} `) + ta.value.slice(pos);
+      const left = ta.value.slice(0,pos).replace(/@([^\s@]*)$/, () => `@${name} `);
+      ta.value = left + ta.value.slice(pos);
       st.postMentions[name] = uid;
       document.getElementById("mentionBox").classList.add("hidden");
       playSong("like");
       ta.focus();
+      ta.setSelectionRange(left.length,left.length);
     }
 
     async function submitPost() {
       const text = (document.getElementById("postTxt").value || "").trim();
-      const cat = document.getElementById("postCatSel").value || "အားလုံး";
+      let cat = document.getElementById("postCatSel").value || "အားလုံး";
       const image = window._tmpPostImg || "";
       const video = window._tmpPostVid || "";
+      if (video || cat === "🎬 Reels") {
+        const eligibility = reelPostEligibility(st.me);
+        if (!eligibility.allowed) return toast(reelWaitMessage(eligibility));
+        if (!video) return toast("Reel တင်ရန် ဗီဒီယိုတစ်ခု ရွေးပါ။");
+        cat = "🎬 Reels";
+      }
       if (!text && !image && !video) return toast("စာသား (သို့) ပုံ/ဗီဒီယို ထည့်ပါ");
 
       const btn = document.getElementById("btnSubmitPost");
       if (btn) { btn.disabled = true; btn.textContent = "တင်နေပါသည်..."; }
 
       const pid = "P-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
-      const used = {};
-      Object.entries(st.postMentions).forEach(([n, id]) => { if (text.includes("@" + n)) used[n] = id; });
+      const used = Object.create(null);
+      Object.entries(st.postMentions).forEach(([n, id]) => {
+        if (text.includes("@" + n) && validPresenceId(id) && Array.isArray(st.me?.friends) && st.me.friends.includes(id) && !restoreBlocked(id)) used[n] = id;
+      });
 
       const p = {
         id: pid, authorId: st.me.id, cat, text, image, video,
@@ -1014,72 +1054,143 @@
       return { total, myKey, usedIcons };
     }
 
-    function setReaction(pid, rKey = "like") {
+    const pendingPostReactions = new Set();
+    async function setReaction(pid, rKey = "like") {
       const p = st.posts.find(x => x && x.id === pid);
-      if (!p || !st.me) return;
-      if (!p.reactions) p.reactions = {};
-      REACTIONS.forEach(r => { if (!p.reactions[r.key]) p.reactions[r.key] = {}; });
-
-      const alreadySame = Boolean(p.reactions[rKey][st.me.id]);
-      REACTIONS.forEach(r => {
-        if (p.reactions[r.key][st.me.id]) {
-          delete p.reactions[r.key][st.me.id];
-          fbDel(`posts/${pid}/reactions/${r.key}/${st.me.id}`).catch(() => {});
-        }
-      });
-
-      if (!alreadySame) {
-        p.reactions[rKey][st.me.id] = true;
-        playSong("like");
-        const rxObj = REACTIONS.find(r => r.key === rKey) || REACTIONS[0];
-        notify(p.authorId, `က သင့်ပို့စ်ကို ${rxObj.icon} Reaction ပေးလိုက်သည်`, pid, "reaction");
-        fbPut(`posts/${pid}/reactions/${rKey}/${st.me.id}`, true).catch(() => {});
+      const uid = st.me?.id;
+      if (!p || !uid || pendingPostReactions.has(pid) || !REACTIONS.some(r => r.key === rKey)) return;
+      const previous = getPostReactionInfo(p).myKey, next = previous === rKey ? "" : rKey;
+      const patch = {};
+      for (const r of REACTIONS) {
+        if (p.reactions?.[r.key]?.[uid] && r.key !== next) patch[`${r.key}/${uid}`] = null;
       }
-      render();
+      if (next) patch[`${next}/${uid}`] = true;
+      if (!Object.keys(patch).length) return;
+      pendingPostReactions.add(pid);
+      try {
+        const response = await fbPatch(`posts/${pid}/reactions`, patch);
+        if (!response.ok) throw Error("Reaction save failed");
+        const latest = st.posts.find(x => x && x.id === pid);
+        if (!latest || st.me?.id !== uid) return;
+        latest.reactions ||= {};
+        for (const r of REACTIONS) {
+          if (latest.reactions[r.key]) delete latest.reactions[r.key][uid];
+        }
+        if (next) {
+          (latest.reactions[next] ||= {})[uid] = true;
+          playSong("like");
+          const icon = REACTIONS.find(r => r.key === next).icon;
+          notify(latest.authorId, `က သင့်ပို့စ်ကို ${icon} Reaction ပေးလိုက်သည်`, pid, "reaction");
+        }
+        refreshPostInteractions(latest);
+      } catch (e) {
+        toast("Reaction မသိမ်းနိုင်သေးပါ။ ပြန်စမ်းပါ။");
+      } finally {
+        pendingPostReactions.delete(pid);
+      }
     }
 
-    function openReactionPicker(pid) {
-      const old = document.getElementById("ppwRxPicker");
-      if (old) old.remove();
-      const ov = document.createElement("div");
-      ov.id = "ppwRxPicker";
-      ov.className = "fixed inset-0 z-[75] bg-black/50 flex items-center justify-center p-4";
-      ov.onclick = () => ov.remove();
-      ov.innerHTML = `
-        <div onclick="event.stopPropagation()" class="bg-[#0f172a] border border-slate-700 rounded-full px-4 py-2.5 flex items-center gap-3 shadow-2xl animate-pop">
-          ${REACTIONS.map(r => `<button type="button" onclick="document.getElementById('ppwRxPicker').remove();setReaction('${pid}','${r.key}')" class="text-3xl hover:scale-125 transition">${r.icon}</button>`).join("")}
-        </div>`;
-      document.body.appendChild(ov);
+    function syncInteractionHtml(node, next) {
+      if (node && node.dataset.interactionHtml !== next) {
+        node.innerHTML = next;
+        node.dataset.interactionHtml = next;
+      }
+    }
+
+    function refreshPostInteractions(p) {
+      const card = document.getElementById("post-card-" + p.id);
+      if (!card) return;
+      const rx = getPostReactionInfo(p);
+      const stats = card.querySelector("[data-reaction-stats]");
+      if (stats) stats.textContent = `${rx.usedIcons.join("") || "👍"} ${rx.total} ဦး`;
+      for (const btn of card.querySelectorAll("[data-post-reaction]")) {
+        const active = rx.myKey === btn.dataset.postReaction;
+        btn.setAttribute("aria-pressed", String(active));
+        btn.classList.toggle("post-reaction-selected", active);
+      }
+      const count = Object.values(p.comments || {}).filter(Boolean).length;
+      const countNode = card.querySelector("[data-comment-total]");
+      if (countNode) {
+        countNode.hidden = !count;
+        countNode.textContent = count + " comments";
+      }
+      const buttonCount = card.querySelector("[data-comment-button-label]");
+      if (buttonCount) buttonCount.textContent = count || "မန့်";
+      const panel = card.querySelector("[data-comment-panel]");
+      if (!panel || panel.hidden) return;
+      syncInteractionHtml(panel.querySelector("[data-comment-thread]"), renderCommentThread(p));
+      syncInteractionHtml(panel.querySelector("[data-comment-reply]"), renderCommentReply(p.id));
+    }
+
+    function applyPostBackgroundUpdate() {
+      const visiblePanels = document.querySelectorAll("#mainContent [data-comment-panel]:not([hidden])");
+      if (!visiblePanels.length) {
+        render();
+        return;
+      }
+      // Leave open comment fields and their scroll/focus alone while SSE and polling update the feed.
+      for (const p of st.posts) if (p && p.id) refreshPostInteractions(p);
+    }
+
+    function togglePostComments(pid) {
+      const card = document.getElementById("post-card-" + pid);
+      const p = st.posts.find(x => x && x.id === pid);
+      const panel = card?.querySelector("[data-comment-panel]");
+      if (!panel || !p) return;
+      st.openCmt[pid] = panel.hidden;
+      panel.hidden = !st.openCmt[pid];
+      for (const opener of card.querySelectorAll("[data-comment-toggle]")) {
+        opener.setAttribute("aria-expanded",String(st.openCmt[pid]));
+      }
+      if (st.openCmt[pid]) refreshPostInteractions(p);
+    }
+
+    function stopCmtReply(pid) {
+      delete st.cmtReply[pid];
+      const card = document.getElementById("post-card-" + pid);
+      syncInteractionHtml(card?.querySelector("[data-comment-reply]"), "");
     }
 
     function startCmtReply(pid, parentId, uid, name) {
       st.cmtReply[pid] = { parentId, replyToUid: uid, replyToName: name };
-      render();
-      setTimeout(() => { const i = document.getElementById("ci-" + pid); if (i) i.focus(); }, 40);
+      const card = document.getElementById("post-card-" + pid);
+      syncInteractionHtml(card?.querySelector("[data-comment-reply]"), renderCommentReply(pid));
+      document.getElementById("ci-" + pid)?.focus();
     }
 
+    const pendingPostComments = new Set();
     async function addCmt(pid) {
       const inp = document.getElementById("ci-" + pid);
       const text = (inp && inp.value.trim()) || "";
-      if (!text) return;
+      const uid = st.me?.id;
+      if (!uid || !text || pendingPostComments.has(pid)) return;
       const p = st.posts.find(x => x && x.id === pid);
       if (!p) return;
-      if (!p.comments) p.comments = {};
       const rep = st.cmtReply[pid] || null;
-      const cid = "C-" + Date.now();
+      const cid = "C-" + Date.now() + "-" + Math.random().toString(36).slice(2,8);
       const c = {
-        id: cid, authorId: st.me.id, text,
+        id: cid, authorId: uid, text,
         parentId: rep ? rep.parentId : "", replyToUid: rep ? rep.replyToUid : "", replyToName: rep ? rep.replyToName : "",
         createdAt: Date.now()
       };
-      p.comments[cid] = c;
-      delete st.cmtReply[pid];
-      inp.value = "";
-      render();
-
-      if (rep && rep.replyToUid) notify(rep.replyToUid, "က သင့်မှတ်ချက်ကို Reply ပြန်သည်", pid, "comment");
-      else notify(p.authorId, "က မှတ်ချက်ရေးခဲ့သည်", pid, "comment");
-      await fbPut(`posts/${pid}/comments/${cid}`, c).catch(() => {});
+      pendingPostComments.add(pid);
+      try {
+        const result = await fbPut(`posts/${pid}/comments/${cid}`, c);
+        if (!result.ok) throw Error("Comment save failed");
+        const latest = st.posts.find(x => x && x.id === pid);
+        if (!latest || st.me?.id !== uid) return;
+        (latest.comments ||= {})[cid] = c;
+        const editor = document.getElementById("ci-" + pid);
+        if (editor?.value.trim() === text) editor.value = "";
+        if (st.cmtReply[pid] === rep) delete st.cmtReply[pid];
+        refreshPostInteractions(latest);
+        if (rep?.replyToUid) notify(rep.replyToUid, "က သင့်မှတ်ချက်ကို Reply ပြန်သည်", pid, "comment");
+        else notify(latest.authorId, "က မှတ်ချက်ရေးခဲ့သည်", pid, "comment");
+      } catch (e) {
+        toast("မှတ်ချက် မပို့နိုင်သေးပါ။ ပြန်စမ်းပါ။");
+      } finally {
+        pendingPostComments.delete(pid);
+      }
     }
 
     function openFbShareSheet(pid) {
@@ -1217,6 +1328,42 @@
     // =========================================================================
     // အပိုဒ် (၆) - FACEBOOK PRO POST CARD RENDERER (CLEAN HEADER + 3 BIG PILLS)
     // =========================================================================
+    function renderCommentThread(p) {
+      const comments = p.comments || {};
+      const all = Object.values(comments).filter(Boolean).sort((a,b) => (a.createdAt || 0) - (b.createdAt || 0));
+      const tops = all.filter(c => !c.parentId || !comments[c.parentId]);
+      const kids = new Map();
+      for (const c of all) {
+        if (c.parentId && comments[c.parentId]) {
+          if (!kids.has(c.parentId)) kids.set(c.parentId, []);
+          kids.get(c.parentId).push(c);
+        }
+      }
+      const draw = (c, rootId, isReply) => {
+        const u = uInfo(c.authorId);
+        return `<div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-2.5 text-xs flex gap-2">
+          <div data-profile-uid="${esc(c.authorId)}" onclick="openUserProfile(this.dataset.profileUid)" class="cursor-pointer shrink-0">${avatar(u, isReply ? "w-6 h-6 text-[10px]" : "w-7 h-7 text-xs")}</div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <span data-profile-uid="${esc(c.authorId)}" onclick="openUserProfile(this.dataset.profileUid)" class="font-bold text-white cursor-pointer truncate">${esc(u.name)} ${blueBadge(u)}</span>
+              <button type="button" data-pid="${esc(p.id)}" data-root-id="${esc(rootId)}" data-uid="${esc(c.authorId)}" data-name="${esc(u.name)}" onclick="startCmtReply(this.dataset.pid,this.dataset.rootId,this.dataset.uid,this.dataset.name)" class="text-emerald-400 font-bold shrink-0">Reply</button>
+            </div>
+            <div class="text-slate-200 mt-0.5 break-words">${isReply && c.replyToName ? `<span class="text-sky-400 font-bold mr-1">@${esc(c.replyToName)}</span>` : ""}${esc(c.text)}</div>
+          </div>
+        </div>`;
+      };
+      return tops.length ? tops.map(c => `
+        <div class="space-y-1.5">
+          ${draw(c, c.id, false)}
+          ${kids.has(c.id) ? `<div class="ml-6 pl-2 border-l-2 border-slate-700 space-y-1.5">${kids.get(c.id).map(r => draw(r, c.id, true)).join("")}</div>` : ""}
+        </div>`).join("") : `<div class="text-center text-xs text-slate-400 py-1">မှတ်ချက် မရှိသေးပါ</div>`;
+    }
+
+    function renderCommentReply(pid) {
+      const rep = st.cmtReply[pid];
+      return rep ? `<div class="flex justify-between items-center text-xs text-emerald-300 bg-emerald-950/70 border border-emerald-500/30 px-3 py-1.5 rounded-xl"><span>↩️ ${esc(rep.replyToName)} ကို Reply ပြန်နေသည်</span><button type="button" data-pid="${esc(pid)}" onclick="stopCmtReply(this.dataset.pid)" aria-label="Cancel reply">✕</button></div>` : "";
+    }
+
     function renderPostCard(p) {
       const u = uInfo(p.authorId);
       const own = p.authorId === st.me.id;
@@ -1239,14 +1386,20 @@
       const rawTxt = String(p.text || "");
       const isLong = rawTxt.length > 200 && !st.expandedText[p.id];
       const shownTxt = isLong ? rawTxt.slice(0, 200) : rawTxt;
-      let caption = esc(shownTxt);
-      if (p.mentions && typeof p.mentions === "object") {
-        Object.entries(p.mentions).forEach(([name, uid]) => {
-          const sn = esc(name);
-          caption = caption.split("@" + sn).join(`<span onclick="event.stopPropagation();openUserProfile('${uid}')" class="text-sky-400 font-bold cursor-pointer">@${sn}</span>`);
-        });
+      const names = Object.entries(p.mentions || {}).filter(([n,id])=>n && validPresenceId(id) && !restoreBlocked(id)).sort((a,b)=>b[0].length-a[0].length);
+      const escapedNames = names.map(([n])=>n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));
+      const styled = value => esc(value).replace(/(#[^\s#<]+)/g, '<span class="text-sky-400 font-semibold">$1</span>');
+      let caption=styled(shownTxt);
+      if (escapedNames.length) {
+        const byName=new Map(names), re=new RegExp("@(" + escapedNames.join("|") + ")(?![\\p{L}\\p{N}_])","gu");
+        let start=0; caption="";
+        for(const m of shownTxt.matchAll(re)) {
+          caption+=styled(shownTxt.slice(start,m.index))+
+            `<button type="button" data-mention-profile="${esc(byName.get(m[1]))}" onclick="event.stopPropagation();openUserProfile(this.dataset.mentionProfile)" class="text-sky-400 font-bold">${esc(m[0])}</button>`;
+          start=m.index+m[0].length;
+        }
+        caption+=styled(shownTxt.slice(start));
       }
-      caption = caption.replace(/(#[^\s#<]+)/g, `<span class="text-sky-400 font-semibold">$1</span>`);
 
       let sharedEmbedHtml = "";
       if (p.sharedPost) {
@@ -1274,30 +1427,8 @@
         : (p.image ? `<img onclick="openImageViewer(this.src)" src="${p.image}" class="w-full max-h-[520px] object-cover bg-slate-950 cursor-zoom-in" />` : "");
 
       const rxInfo = getPostReactionInfo(p);
-      const myRxObj = REACTIONS.find(r => r.key === rxInfo.myKey);
-      const allC = Object.values(p.comments || {}).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-      const cmtCount = allC.length;
+      const cmtCount = Object.values(p.comments || {}).filter(Boolean).length;
       const shCount = Number(p.shares || 0);
-
-      const tops = allC.filter(c => !c.parentId || !p.comments[c.parentId]);
-      const kids = {};
-      allC.forEach(c => { if (c.parentId && p.comments[c.parentId]) (kids[c.parentId] = kids[c.parentId] || []).push(c); });
-
-      const drawC = (c, rootId, isR) => {
-        const cu = uInfo(c.authorId);
-        return `
-          <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-2.5 text-xs flex gap-2">
-            <div data-profile-uid="${esc(c.authorId)}" onclick="openUserProfile(this.dataset.profileUid)" class="cursor-pointer shrink-0">${avatar(cu, isR ? "w-6 h-6 text-[10px]" : "w-7 h-7 text-xs")}</div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <span data-profile-uid="${esc(c.authorId)}" onclick="openUserProfile(this.dataset.profileUid)" class="font-bold text-white cursor-pointer truncate">${esc(cu.name)} ${blueBadge(cu)}</span>
-                <button type="button" onclick="startCmtReply('${p.id}','${rootId}','${cu.id}','${esc(cu.name).replace(/'/g, "\\'")}')" class="text-emerald-400 font-bold shrink-0">Reply</button>
-              </div>
-              <div class="text-slate-200 mt-0.5 break-words">${isR && c.replyToName ? `<span class="text-sky-400 font-bold mr-1">@${esc(c.replyToName)}</span>` : ""}${esc(c.text)}</div>
-            </div>
-          </div>`;
-      };
-      const rep = st.cmtReply[p.id];
 
       return `
         <article id="post-card-${p.id}" class="bg-[#111827] border border-slate-800/90 rounded-2xl overflow-hidden">
@@ -1330,51 +1461,186 @@
           ${mediaHtml}
 
           <div class="px-3.5 py-2 flex items-center justify-between text-xs text-slate-400 border-b border-slate-800/70">
-            <div onclick="openReactionPicker('${p.id}')" class="flex items-center gap-1 cursor-pointer">
-              <span>${rxInfo.usedIcons.length ? rxInfo.usedIcons.join("") : "👍"}</span>
-              <span>${rxInfo.total} ဦး</span>
-            </div>
+            <span data-reaction-stats>${rxInfo.usedIcons.join("") || "👍"} ${rxInfo.total} ဦး</span>
             <div class="flex items-center gap-3">
-              ${cmtCount ? `<span onclick="st.openCmt['${p.id}']=!st.openCmt['${p.id}'];render()" class="cursor-pointer">${cmtCount} comments</span>` : ""}
+              <button type="button" data-pid="${esc(p.id)}" data-comment-total data-comment-toggle ${cmtCount ? "" : "hidden"} aria-expanded="${Boolean(st.openCmt[p.id])}" onclick="togglePostComments(this.dataset.pid)">${cmtCount} comments</button>
               <span>👁️ ${p.views || 1}</span>
             </div>
           </div>
 
-          <!-- 3 BIG EQUAL-WIDTH FACEBOOK PILL BUTTONS -->
-          <div class="px-3 py-2.5 grid grid-cols-3 gap-2">
-            <button type="button" onclick="setReaction('${p.id}','like')" oncontextmenu="event.preventDefault();openReactionPicker('${p.id}')" class="h-11 rounded-full bg-slate-800/90 hover:bg-slate-700/90 border ${myRxObj ? "border-sky-500/50 text-sky-400" : "border-slate-700/60 text-slate-200"} flex items-center justify-center gap-2 text-[15px] font-bold transition active:scale-95">
-              <span class="text-xl leading-none">${myRxObj ? myRxObj.icon : "👍"}</span>
-              <span>${rxInfo.total || "Like"}</span>
-            </button>
-            <button type="button" onclick="st.openCmt['${p.id}']=!st.openCmt['${p.id}'];render()" class="h-11 rounded-full bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700/60 text-slate-200 flex items-center justify-center gap-2 text-[15px] font-bold transition active:scale-95">
-              <span class="text-xl leading-none">💬</span>
-              <span>${cmtCount || "မန့်"}</span>
-            </button>
-            <button type="button" onclick="openFbShareSheet('${p.id}')" class="h-11 rounded-full bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700/60 text-slate-200 flex items-center justify-center gap-2 text-[15px] font-bold transition active:scale-95">
-              <span class="text-xl leading-none">↪️</span>
-              <span>${shCount || "Share"}</span>
-            </button>
+          <div class="px-3 py-2.5 grid grid-cols-4 gap-1.5">
+            <button type="button" data-pid="${esc(p.id)}" data-post-reaction="like" aria-label="Like" aria-pressed="${rxInfo.myKey === "like"}" onclick="setReaction(this.dataset.pid,'like')" oncontextmenu="return false" class="post-action ${rxInfo.myKey === "like" ? "post-reaction-selected" : ""}"><span class="text-base leading-none">👍</span><span>Like</span></button>
+            <button type="button" data-pid="${esc(p.id)}" data-post-reaction="love" aria-label="Love" aria-pressed="${rxInfo.myKey === "love"}" onclick="setReaction(this.dataset.pid,'love')" oncontextmenu="return false" class="post-action ${rxInfo.myKey === "love" ? "post-reaction-selected" : ""}"><span class="text-base leading-none">❤️</span><span>Love</span></button>
+            <button type="button" data-pid="${esc(p.id)}" data-comment-toggle aria-label="မှတ်ချက်များ" aria-expanded="${Boolean(st.openCmt[p.id])}" onclick="togglePostComments(this.dataset.pid)" class="post-action"><span class="text-base leading-none">💬</span><span data-comment-button-label>${cmtCount || "မန့်"}</span></button>
+            <button type="button" onclick="openFbShareSheet('${p.id}')" class="post-action"><span class="text-base leading-none">↪️</span><span>${shCount || "Share"}</span></button>
           </div>
 
-          ${st.openCmt[p.id] ? `
-            <div class="bg-slate-900/95 p-3 border-t border-slate-800 space-y-2.5">
-              ${tops.length ? tops.map(c => `
-                <div class="space-y-1.5">
-                  ${drawC(c, c.id, false)}
-                  ${(kids[c.id] || []).length ? `<div class="ml-6 pl-2 border-l-2 border-slate-700 space-y-1.5">${kids[c.id].map(r => drawC(r, c.id, true)).join("")}</div>` : ""}
-                </div>`).join("") : `<div class="text-center text-xs text-slate-400 py-1">မှတ်ချက် မရှိသေးပါ</div>`}
-              ${rep ? `<div class="flex justify-between items-center text-xs text-emerald-300 bg-emerald-950/70 border border-emerald-500/30 px-3 py-1.5 rounded-xl"><span>↩️ ${esc(rep.replyToName)} ကို Reply ပြန်နေသည်</span><button type="button" onclick="delete st.cmtReply['${p.id}'];render()">✕</button></div>` : ""}
-              <div class="flex gap-2">
-                <input id="ci-${p.id}" type="text" placeholder="မှတ်ချက်ရေးရန်..." onkeydown="if(event.key==='Enter')addCmt('${p.id}')" class="flex-1 bg-slate-800 border border-slate-700 rounded-full px-3.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500" />
-                <button type="button" onclick="addCmt('${p.id}')" class="px-4 py-2 rounded-full bg-emerald-600 text-xs font-bold text-white">ပို့</button>
-              </div>
-            </div>` : ""}
+          <div data-comment-panel ${st.openCmt[p.id] ? "" : "hidden"} class="bg-slate-900/95 p-3 border-t border-slate-800 space-y-2.5">
+            <div data-comment-thread class="space-y-2">${st.openCmt[p.id] ? renderCommentThread(p) : ""}</div>
+            <div data-comment-reply>${st.openCmt[p.id] ? renderCommentReply(p.id) : ""}</div>
+            <div class="flex gap-2">
+              <input id="ci-${esc(p.id)}" data-pid="${esc(p.id)}" type="text" placeholder="မှတ်ချက်ရေးရန်..." onkeydown="if(event.key==='Enter' && !event.isComposing)addCmt(this.dataset.pid)" class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-full px-3.5 py-2 text-base text-white focus:outline-none focus:border-emerald-500" />
+              <button type="button" data-pid="${esc(p.id)}" onclick="addCmt(this.dataset.pid)" class="px-4 py-2 rounded-full bg-emerald-600 text-xs font-bold text-white">ပို့</button>
+            </div>
+          </div>
         </article>`;
     }
 
     // =========================================================================
     // အပိုဒ် (၇) - NATIONWIDE REAL-TIME SSE CHAT & ESCROW GROUP ENGINE
     // =========================================================================
+    const unreadReceiptCache = new Map();
+    let unreadInboxStream = null, unreadInboxUid = null, unreadInboxLive = false;
+    let unreadInboxRows = null;
+    const unreadAckPending = new Set(), legacyReadAt = new Map();
+
+    function validInboxKey(value) {
+      return typeof value === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(value) &&
+        !["__proto__","constructor","prototype"].includes(value);
+    }
+    function roomKeyForUnread(rid, row = {}) {
+      if (!validInboxKey(rid) || !st.me) return "";
+      if (row.isGroup || /^(GRP_|ESCROW_)/.test(rid)) return rid;
+      const peer = row.peerId || directPeerFromRoomId(rid,st.me.id);
+      return peer && peer !== st.me.id && validInboxKey(peer) ? canonRid(st.me.id,peer) : rid;
+    }
+    function unreadRows() { return unreadInboxRows || st.userChats || {}; }
+    function countUnreadChatMessages() {
+      if (!st.me) return 0;
+      const rooms = new Map();
+      for (const [rid,row] of Object.entries(unreadRows())) {
+        if (!row || typeof row !== "object") continue;
+        const key = roomKeyForUnread(rid,row);
+        if (!key) continue;
+        if (!rooms.has(key)) rooms.set(key,{ids:new Set(),legacy:false});
+        const room=rooms.get(key);
+        for (const [mid,on] of Object.entries(row.unreadMids || {})) {
+          if (on === true && validInboxKey(mid) && !unreadReceiptCache.has(key+"/"+mid)) {
+            room.ids.add(mid);
+          }
+        }
+        if (!row.lastMid && row.unread && row.senderId !== st.me.id &&
+            (!legacyReadAt.has(rid) || (Number(row.lastAt)||0) > legacyReadAt.get(rid))) room.legacy=true;
+      }
+      let total=0;
+      for (const v of rooms.values()) {
+        total += v.ids.size + (v.legacy && v.ids.size === 0 ? 1 : 0);
+        if (total>9) return 10;
+      }
+      return total;
+    }
+    function liveUnreadForPeer(pid) {
+      if (!validInboxKey(pid) || !st.me) return false;
+      const key = canonRid(st.me.id,pid);
+      return Object.entries(unreadRows()).some(([rid,row]) => {
+        if (!row || roomKeyForUnread(rid,row) !== key) return false;
+        if (Object.entries(row.unreadMids || {}).some(([mid,on]) =>
+          on === true && validInboxKey(mid) && !unreadReceiptCache.has(key+"/"+mid))) return true;
+        return Boolean(!row.lastMid && row.unread && row.senderId !== st.me.id &&
+          (!legacyReadAt.has(rid) || (Number(row.lastAt)||0) > legacyReadAt.get(rid)));
+      });
+    }
+    function rememberReadReceipts(rid) {
+      if (!st.me || document.hidden || !rid || activeRidNow() !== rid) return;
+      const key=roomKeyForUnread(rid,st.userChats[rid] || {});
+      if (!key) return;
+      for (const [mid,msg] of Object.entries(st.chats[rid] || {})) {
+        if (!validInboxKey(mid) || !msg || !msg.senderId || msg.senderId===st.me.id || msg._status !== "sent") continue;
+        const receipt=key+"/"+mid;
+        if (!unreadReceiptCache.has(receipt)) {
+          unreadReceiptCache.set(receipt,true);
+          if (unreadReceiptCache.size>5000) unreadReceiptCache.delete(unreadReceiptCache.keys().next().value);
+        }
+      }
+      // Old versions supplied a room flag, but no individual unread IDs.
+      for (const [legacyRid,row] of Object.entries(unreadRows())) {
+        if (!row || !row.unread || row.lastMid || roomKeyForUnread(legacyRid,row)!==key) continue;
+        const at=Number(row.lastAt)||0;
+        if (legacyReadAt.has(legacyRid) && legacyReadAt.get(legacyRid)>=at) continue;
+        legacyReadAt.set(legacyRid,at);
+        if (st.userChats[legacyRid]) st.userChats[legacyRid].unread=false;
+        fbPut(`userChats/${st.me.id}/${legacyRid}/unread`,false).catch(()=>{});
+      }
+      acknowledgeUnreadReceipts();
+    }
+    function acknowledgeUnreadReceipts() {
+      const uid=st.me?.id;
+      if (!validInboxKey(uid) || !navigator.onLine) return;
+      for (const [rid,row] of Object.entries(unreadRows())) {
+        if (!row || !validInboxKey(rid)) continue;
+        const key=roomKeyForUnread(rid,row), patch={}, receipts=[];
+        for (const [mid,on] of Object.entries(row.unreadMids || {})) {
+          const receipt=rid+"/"+mid;
+          if (on===true && validInboxKey(mid) && unreadReceiptCache.has(key+"/"+mid) && !unreadAckPending.has(receipt)) {
+            unreadAckPending.add(receipt); receipts.push(receipt); patch["unreadMids/"+mid]=null;
+          }
+        }
+        if (!receipts.length) continue;
+        fbPatch(`userChats/${uid}/${rid}`,patch).then(res=>{
+          if (!res?.ok || st.me?.id!==uid) return;
+          const current=unreadRows()[rid];
+          for (const key of Object.keys(patch)) {
+            const mid=key.slice(11);
+            if (current?.unreadMids) delete current.unreadMids[mid];
+            if (st.userChats[rid]?.unreadMids) delete st.userChats[rid].unreadMids[mid];
+          }
+        }).catch(()=>{}).finally(()=>{for(const receipt of receipts) unreadAckPending.delete(receipt);});
+      }
+      updateBadges();
+    }
+    function refreshUnreadDisplay() {
+      const rid=activeRidNow();
+      if (rid && !document.hidden) rememberReadReceipts(rid);
+      else acknowledgeUnreadReceipts();
+    }
+    function watchUnreadInbox() {
+      const uid=st.me?.id;
+      if (!validInboxKey(uid) || !window.EventSource || (unreadInboxStream && unreadInboxUid===uid)) return;
+      if (unreadInboxStream) unreadInboxStream.close();
+      unreadInboxUid=uid; unreadInboxRows=null; unreadInboxLive=false;
+      try {
+        const stream = new EventSource(`${DB}/userChats/${uid}.json`);
+        unreadInboxStream=stream;
+        function apply(path,data,merge) {
+          try {
+            if(stream!==unreadInboxStream || st.me?.id!==uid) return;
+            const keys=String(path||"/").split("/").filter(Boolean);
+            if (keys.some(k=>!validInboxKey(k))) return;
+            if (!keys.length && !merge) unreadInboxRows=data && typeof data==="object" ? data : {};
+            else {
+              if (!unreadInboxRows) unreadInboxRows={};
+              const head=keys.slice(0,-1).reduce((obj,key)=>{
+                return obj[key] && typeof obj[key]==="object" ? obj[key] : (obj[key]={});
+              },unreadInboxRows);
+              const tail=keys.at(-1);
+              const write=(object,key,value)=>{ if(value===null)delete object[key]; else object[key]=value; };
+              if (!merge) write(head,tail,data);
+              else {
+                const target=tail ? (head[tail] && typeof head[tail]==="object" ? head[tail] : (head[tail]={})) : unreadInboxRows;
+                for(const [key,value] of Object.entries(data || {})) {
+                  const children=key.split("/");
+                  if (children.some(k=>!validInboxKey(k))) continue;
+                  const leaf=children.pop();
+                  const node=children.reduce((obj,k)=>obj[k] && typeof obj[k]==="object" ? obj[k] : (obj[k]={}),target);
+                  write(node,leaf,value);
+                }
+              }
+            }
+            unreadInboxLive=true;
+            st.userChats={...st.userChats,...unreadInboxRows};
+            refreshUnreadDisplay();
+          } catch(e) {}
+        }
+        for (const mode of ["put","patch"]) stream.addEventListener(mode,event=>{
+          try {const {path,data}=JSON.parse(event.data);apply(path,data,mode==="patch");} catch(e) {}
+        });
+        stream.onerror=()=>{
+          unreadInboxLive=false;
+          if (stream.readyState===2 && unreadInboxStream===stream) unreadInboxStream=null;
+        };
+      } catch(e) {unreadInboxStream=null;}
+    }
+
     function updateUserChatIndex(rid, peerId, msgObj, extra = {}) {
       if (!st.me || !rid || !msgObj) return;
       const preview = msgObj.audio ? "🎙️ အသံမက်ဆေ့ချ်" : (msgObj.image ? "🖼️ ဓာတ်ပုံ" : String(msgObj.text || "").slice(0, 60));
@@ -1386,19 +1652,18 @@
         groupTitle: extra.groupTitle || (st.userChats[rid] && st.userChats[rid].groupTitle) || "",
         members: extra.members || (st.userChats[rid] && st.userChats[rid].members) || [],
         closed: extra.closed !== undefined ? extra.closed : Boolean(st.userChats[rid] && st.userChats[rid].closed),
-        lastText: preview, lastAt: now, senderId: st.me.id, unread: false
+        lastText: preview, lastAt: now, senderId: st.me.id, unread: false, lastMid: msgObj.id || ""
       };
-      st.userChats[rid] = myEntry;
-      fbPut(`userChats/${st.me.id}/${rid}`, myEntry).catch(() => {});
+      if (!validInboxKey(rid) || !validInboxKey(st.me.id)) return;
+      st.userChats[rid] = { ...st.userChats[rid], ...myEntry };
+      fbPatch(`userChats/${st.me.id}/${rid}`, myEntry).catch(() => {});
 
-      if (isGrp && Array.isArray(myEntry.members)) {
-        myEntry.members.forEach(uid => {
-          if (uid && uid !== st.me.id) fbPut(`userChats/${uid}/${rid}`, { ...myEntry, unread: true }).catch(() => {});
-        });
-      } else if (peerId && peerId !== st.me.id) {
-        fbPut(`userChats/${peerId}/${rid}`, {
-          rid, peerId: st.me.id, isGroup: false, lastText: preview, lastAt: now, senderId: st.me.id, unread: true
-        }).catch(() => {});
+      const recipients=isGrp && Array.isArray(myEntry.members) ? myEntry.members : [peerId];
+      for (const uid of new Set(recipients)) {
+        if (!validInboxKey(uid) || uid === st.me.id) continue;
+        const entry={ ...myEntry, peerId:isGrp?rid:st.me.id, unread:true };
+        if (validInboxKey(msgObj.id)) entry["unreadMids/"+msgObj.id]=true;
+        fbPatch(`userChats/${uid}/${rid}`,entry).catch(() => {});
       }
     }
 
@@ -1432,6 +1697,7 @@
               });
               st.lastMsgHtmlSig = "";
               renderMsgs();
+              rememberReadReceipts(rid);
             }
           }).catch(() => {});
         });
@@ -1472,16 +1738,10 @@
           }
         }
 
-        if (incomingNew) {
-          playSong("message");
-          if (st.userChats[rid] && st.userChats[rid].unread) {
-            st.userChats[rid].unread = false;
-            fbPut(`userChats/${st.me.id}/${rid}/unread`, false).catch(() => {});
-            updateBadges();
-          }
-        }
+        if (incomingNew) playSong("message");
         st.lastMsgHtmlSig = "";
         renderMsgs();
+        rememberReadReceipts(rid);
       };
 
       try {
@@ -1525,11 +1785,6 @@
       const u = uInfo(uid);
       const rid = canonRid(st.me.id, uid);
 
-      if (st.userChats[rid] && st.userChats[rid].unread) {
-        st.userChats[rid].unread = false;
-        fbPut(`userChats/${st.me.id}/${rid}/unread`, false).catch(() => {});
-        updateBadges();
-      }
 
       document.getElementById("modalRoot").innerHTML = `
         <div class="fixed inset-0 z-50 bg-[#020617] flex flex-col">
@@ -1560,6 +1815,7 @@
       bindSwipeReply();
       renderMsgs();
       startRoomStream(rid);
+      rememberReadReceipts(rid);
       refreshVisiblePresence();
     }
 
@@ -1569,11 +1825,6 @@
       st.lastMsgHtmlSig = "";
       const info = st.userChats[gid] || { rid: gid, groupTitle: "🛡️ ကြားခံ Group", members: [], closed: false };
 
-      if (info.unread) {
-        info.unread = false;
-        fbPut(`userChats/${st.me.id}/${gid}/unread`, false).catch(() => {});
-        updateBadges();
-      }
 
       const memberNames = (info.members || []).map(id => uInfo(id).name).join(" • ");
       const canClose = !info.closed && isAdminUser(st.me);
@@ -1610,6 +1861,7 @@
       bindSwipeReply();
       renderMsgs();
       startRoomStream(gid);
+      rememberReadReceipts(gid);
     }
 
     function openCreateEscrowModal() {
@@ -1653,9 +1905,10 @@
       };
 
       st.chats[gid] = { [mid]: { ...initMsg, _status: "sent" } };
+      const result = await fbPut(`chats/${gid}/${mid}`,initMsg).catch(()=>null);
+      if (!result?.ok) { delete st.chats[gid]; return toast("Group ဖွင့်လို့ မရသေးပါ"); }
       updateUserChatIndex(gid, gid, initMsg, { isGroup: true, groupTitle: "ကြားခံ Group", members, closed: false });
       closeModal();
-      await fbPut(`chats/${gid}/${mid}`, initMsg).catch(() => {});
       openGroupChat(gid);
     }
 
@@ -1669,8 +1922,9 @@
       };
       if (!st.chats[gid]) st.chats[gid] = {};
       st.chats[gid][mid] = { ...closeMsg, _status: "sent" };
+      const result = await fbPut(`chats/${gid}/${mid}`,closeMsg).catch(()=>null);
+      if (!result?.ok) { delete st.chats[gid][mid]; return toast("Group ပိတ်လို့ မရသေးပါ"); }
       updateUserChatIndex(gid, gid, closeMsg, { isGroup: true, closed: true });
-      await fbPut(`chats/${gid}/${mid}`, closeMsg).catch(() => {});
       st.lastMsgHtmlSig = "";
       renderMsgs();
       toast("✅ Group ပိတ်သိမ်းပြီးပါပြီ");
@@ -1815,10 +2069,17 @@
     async function unsendMsg(rid, mid) {
       document.getElementById("msgActionBar").innerHTML = "";
       if (st.chats[rid] && st.chats[rid][mid]) {
+        const result = await fbDel(`chats/${rid}/${mid}`).catch(()=>null);
+        if (!result?.ok) return toast("မက်ဆေ့ချ် ဖျက်လို့ မရသေးပါ");
         delete st.chats[rid][mid];
+        const room=st.userChats[rid] || {};
+        const members=room.isGroup || /^(GRP_|ESCROW_)/.test(rid) ? (room.members || []) : [room.peerId || directPeerFromRoomId(rid,st.me.id)];
+        for (const uid of new Set(members)) {
+          if (!validInboxKey(uid) || uid===st.me.id || !validInboxKey(rid) || !validInboxKey(mid)) continue;
+          fbDel(`userChats/${uid}/${rid}/unreadMids/${mid}`).catch(()=>{});
+        }
         st.lastMsgHtmlSig = "";
         renderMsgs();
-        await fbDel(`chats/${rid}/${mid}`).catch(() => {});
         toast("🗑️ မက်ဆေ့ချ် ဖျက်ပြီးပါပြီ");
       }
     }
@@ -1859,7 +2120,12 @@
       };
       if (!st.chats[tRid]) st.chats[tRid] = {};
       st.chats[tRid][nMid] = { ...fwd, _status: "sent" };
-      await fbPut(`chats/${tRid}/${nMid}`, fwd).catch(() => {});
+      const result = await fbPut(`chats/${tRid}/${nMid}`,fwd).catch(()=>null);
+      if (!result?.ok) {
+        delete st.chats[tRid][nMid];
+        if (btn) { btn.disabled=false; btn.textContent="ပို့"; }
+        return toast("Forward ပို့လို့မရသေးပါ");
+      }
       updateUserChatIndex(tRid, toUid, fwd);
       notify(toUid, "က မက်ဆေ့ချ် Forward ပို့လိုက်သည် ↪️", "", "message");
       toast("✓ Forward ပို့ပြီးပါပြီ");
@@ -1973,21 +2239,61 @@
       const fb = document.getElementById("friBadge");
       if (fb) { fb.textContent = reqCount > 9 ? "9+" : reqCount; fb.classList.toggle("hidden", reqCount === 0); }
 
-      const unreadChats = Object.values(st.userChats || {}).filter(c => c && c.unread && c.senderId !== st.me.id).length;
+      const unreadChats = countUnreadChatMessages();
       const cb = document.getElementById("chatBadge");
       if (cb) { cb.textContent = unreadChats > 9 ? "9+" : unreadChats; cb.classList.toggle("hidden", unreadChats === 0); }
+      document.querySelectorAll("[data-unread-peer]").forEach(row => {
+        const on=liveUnreadForPeer(row.dataset.unreadPeer);
+        row.classList.toggle("border-emerald-500/50",on);
+        row.classList.toggle("border-slate-800",!on);
+        row.querySelector("[data-inbox-unread-dot]")?.classList.toggle("hidden",!on);
+        const summary=row.querySelector("[data-inbox-unread-text]");
+        summary?.classList.toggle("text-emerald-300",on);
+        summary?.classList.toggle("font-bold",on);
+        summary?.classList.toggle("text-slate-400",!on);
+      });
     }
 
     function updateDockHighlight() {
+      syncAppBackEntry();
       document.querySelectorAll(".market-dock [data-tab]").forEach(button => {
         if (button.dataset.tab === st.tab) button.setAttribute("aria-current", "page");
         else button.removeAttribute("aria-current");
       });
     }
 
+    const APP_BACK_KEY = "ppwInAppBackV1";
+    function hasAppOverlay() {
+      return Boolean(document.getElementById("modalRoot")?.firstElementChild ||
+        document.getElementById("ppwDrawer") || st.chatUid || st.activeGroupId);
+    }
+    function syncAppBackEntry() {
+      if (!st.me || typeof history === "undefined") return;
+      if (st.tab === "home" && !hasAppOverlay()) return;
+      if (!history.state?.[APP_BACK_KEY]) {
+        try { history.pushState({ ...(history.state || {}), [APP_BACK_KEY]:true }, "", location.href); }
+        catch (e) {}
+      }
+    }
+    function handleWebAppBack() {
+      if (!st.me || (st.tab === "home" && !hasAppOverlay())) return;
+      document.getElementById("ppwDrawer")?.remove();
+      closeModal();
+      switchTab("home");
+      window.scrollTo(0,0);
+    }
+    function bindAppBackEntry() {
+      if (typeof MutationObserver === "undefined") return;
+      const observer = new MutationObserver(syncAppBackEntry);
+      const modal = document.getElementById("modalRoot");
+      if (modal) observer.observe(modal,{childList:true});
+      observer.observe(document.body,{childList:true});
+    }
     const profileTrail = [];
+    let friendFinderQuery = "";
     function switchTab(t) {
       profileTrail.length = 0;
+      if (t !== "friends") friendFinderQuery = "";
       st.tab = t;
       st.viewProfileUid = null;
       updateDockHighlight();
@@ -2079,7 +2385,10 @@
           fbGet(`userChats/${st.me.id}`).catch(() => null),
           fbGet("chats.json?shallow=true").catch(() => null)
         ]);
-        if (uc && typeof uc === "object") st.userChats = { ...st.userChats, ...uc };
+        if (!unreadInboxLive) {
+          unreadInboxRows = uc && typeof uc === "object" ? uc : null;
+          if (unreadInboxRows) st.userChats={...st.userChats,...unreadInboxRows};
+        }
 
         if (shallow && typeof shallow === "object") {
           const myId = String(st.me.id);
@@ -2107,7 +2416,7 @@
             }
           }));
         }
-        updateBadges();
+        refreshUnreadDisplay();
         saveFastCache();
         if (st.tab === "chat" && !st.chatUid && !st.activeGroupId) render();
       } catch (e) {}
@@ -2143,7 +2452,7 @@
 
         updateBadges();
         saveFastCache();
-        if (!st.chatUid && !st.activeGroupId) render();
+        if (!st.chatUid && !st.activeGroupId) applyPostBackgroundUpdate();
       } catch (e) {}
     }
 
@@ -2364,6 +2673,36 @@
     }
 
     // MAIN UI RENDERER
+    function filterFriendFinder(raw) {
+      friendFinderQuery = String(raw || "");
+      const results = document.getElementById("friendFinderResults");
+      if (results) results.innerHTML = renderFriendFinderResults(friendFinderQuery);
+    }
+    function renderFriendFinderResults(raw) {
+      const q = String(raw || "").trim().toLowerCase();
+      const friends = new Set(Array.isArray(st.me.friends) ? st.me.friends : []);
+      const requests = st.inReqs || {};
+      const users = Object.values(st.users || {}).filter(u => {
+        const uid = u?.id || u?.uid;
+        return validPresenceId(uid) && uid !== st.me.id && !friends.has(uid) && !requests[uid] &&
+          !restoreBlocked(uid) && (!q || String(u.name || "").toLowerCase().includes(q) || uid.toLowerCase().includes(q));
+      });
+      const shown = [...users.filter(u=>getUserAvatar(u).length>10), ...users.filter(u=>getUserAvatar(u).length<=10)].slice(0,35);
+      return shown.map(u=>{
+        const uid = u.id || u.uid, requested = Boolean(st.sentReqs[uid]);
+        return `<div class="p-3 rounded-2xl bg-[#0f172a] border border-slate-800 flex items-center justify-between gap-3">
+          <button type="button" onclick="openUserProfile('${uid}')" class="flex items-center gap-3 min-w-0 text-left">
+            ${avatar(u,"w-12 h-12 text-base")}
+            <span class="min-w-0">
+              <span class="block text-sm font-bold text-white truncate">${esc(u.name)} ${blueBadge(u)}</span>
+              <span class="block text-[11px] text-slate-400 truncate">${esc(uid)}</span>
+            </span>
+          </button>
+          <button type="button" onclick="toggleFriendRequest('${uid}',this)" class="px-3 py-2 rounded-xl text-xs font-bold shrink-0 ${requested ? "bg-slate-800 text-amber-300" : "bg-sky-600 text-white"}">${requested ? "Requested" : "+ Add friend"}</button>
+        </div>`;
+      }).join("") || `<div class="p-4 rounded-2xl bg-[#0f172a] border border-slate-800 text-center text-xs text-slate-400">${q ? "ရှာထားတဲ့သူ မတွေ့ပါ" : "အကြံပြုရန် အသုံးပြုသူ မရှိသေးပါ"}</div>`;
+    }
+
     function render() {
       const el = document.getElementById("mainContent");
       if (!el || !st.me) return;
@@ -2425,16 +2764,13 @@
       else if (st.tab === "friends") {
         const myFriends = Array.isArray(st.me.friends) ? st.me.friends : [];
         const incomingIds = Object.keys(st.inReqs || {}).filter(id => id && id !== st.me.id && !myFriends.includes(id));
-        const others = Object.values(st.users || {}).filter(u => {
-          const uid = u && (u.id || u.uid);
-          return uid && uid !== st.me.id && !myFriends.includes(uid) && !incomingIds.includes(uid);
-        });
-        const withAvatar = others.filter(u => getUserAvatar(u).length > 10);
-        const withoutAvatar = others.filter(u => getUserAvatar(u).length <= 10);
-        const suggested = [...withAvatar, ...withoutAvatar].slice(0, 35);
-
         el.innerHTML = `
           <div class="p-3.5 space-y-5">
+            <div class="space-y-2">
+              <h2 class="text-base font-extrabold text-white">🔎 Add Friend</h2>
+              <label for="friendFinderInput" class="sr-only">သူငယ်ချင်း ရှာဖွေ</label>
+              <input id="friendFinderInput" type="search" autocomplete="off" value="${esc(friendFinderQuery)}" placeholder="နာမည် သို့ User ID ရှာရန်" oninput="filterFriendFinder(this.value)" class="w-full rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-white"/>
+            </div>
             <div class="space-y-2.5">
               <div class="flex items-center justify-between">
                 <h2 class="text-base font-extrabold text-white">👥 သူငယ်ချင်း ခွင့်တောင်းထားသူများ</h2>
@@ -2457,29 +2793,8 @@
             </div>
 
             <div class="space-y-2.5">
-              <div class="flex items-center justify-between">
-                <h2 class="text-base font-extrabold text-white">✨ သိနိုင်မည့်သူများ (Suggested)</h2>
-                <span class="text-xs text-slate-400">${withAvatar.length} ဦး (Profile ပါ)</span>
-              </div>
-              <div class="space-y-2">
-                ${suggested.length ? suggested.map(u => {
-                  const uid = u.id || u.uid;
-                  const isReq = Boolean(st.sentReqs[uid]);
-                  return `
-                    <div class="p-3 rounded-2xl bg-[#0f172a] border border-slate-800 flex items-center justify-between gap-3">
-                      <div onclick="openUserProfile('${uid}')" class="flex items-center gap-3 min-w-0 cursor-pointer">
-                        ${avatar(u, "w-12 h-12 text-base")}
-                        <div class="min-w-0">
-                          <div class="text-sm font-bold text-white truncate">${esc(u.name)} ${blueBadge(u)}</div>
-                          <div class="text-[11px] text-slate-400 truncate">${getUserAvatar(u) ? "Profile အစစ် • " : ""}${esc(uid)}</div>
-                        </div>
-                      </div>
-                      <button type="button" onclick="toggleFriendRequest('${uid}',this)" class="${isReq ? "px-3.5 py-2 rounded-xl bg-slate-800 border border-amber-500/40 text-amber-300 text-xs font-bold shrink-0" : "px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold shrink-0"}">
-                        ${isReq ? "Requested" : "+ Add friend"}
-                      </button>
-                    </div>`;
-                }).join("") : `<div class="p-4 rounded-2xl bg-[#0f172a] border border-slate-800 text-center text-xs text-slate-400">အကြံပြုရန် အသုံးပြုသူ မရှိသေးပါ</div>`}
-              </div>
+              <h2 class="text-base font-extrabold text-white">✨ သိနိုင်မည့်သူများ (Suggested)</h2>
+              <div id="friendFinderResults" class="space-y-2" aria-live="polite">${renderFriendFinderResults(friendFinderQuery)}</div>
             </div>
           </div>`;
       }
@@ -2532,17 +2847,17 @@
               <div class="space-y-2">
                 ${directRooms.length ? directRooms.map(r => {
                   const pid = r.peerId;
-                  const u = uInfo(pid);
+                  const u = uInfo(pid), unread = liveUnreadForPeer(pid);
                   return `
-                    <div onclick="openChat('${pid}')" class="p-3 rounded-2xl bg-[#0f172a] border ${r.unread ? "border-emerald-500/50" : "border-slate-800"} flex items-center gap-3 cursor-pointer">
+                    <div data-unread-peer="${esc(pid)}" onclick="openChat(this.dataset.unreadPeer)" class="p-3 rounded-2xl bg-[#0f172a] border ${unread ? "border-emerald-500/50" : "border-slate-800"} flex items-center gap-3 cursor-pointer">
                       ${avatar(u, "w-11 h-11 text-sm", true)}
                       <div class="flex-1 min-w-0">
                         <div class="text-sm font-bold text-white truncate flex items-center gap-1">${esc(u.name)} ${blueBadge(u)}</div>
-                        <div class="text-xs ${r.unread ? "text-emerald-300 font-bold" : "text-slate-400"} truncate">${esc(r.lastText || "")}</div>
+                        <div data-inbox-unread-text class="text-xs ${unread ? "text-emerald-300 font-bold" : "text-slate-400"} truncate">${esc(r.lastText || "")}</div>
                       </div>
                       <div class="flex flex-col items-end gap-1 shrink-0">
                         <span class="text-[10px] text-slate-500">${agoShort(r.lastAt)}</span>
-                        ${r.unread ? `<span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>` : ""}
+                        <span data-inbox-unread-dot class="w-2.5 h-2.5 rounded-full bg-rose-500 ${unread ? "" : "hidden"}"></span>
                       </div>
                     </div>`;
                 }).join("") : `<div class="p-8 rounded-2xl bg-[#0f172a] border border-slate-800 text-center text-xs text-slate-400">စာပို့ထားသူ မရှိသေးပါ</div>`}
@@ -2686,11 +3001,12 @@
         else for (const [key, value] of Object.entries(data || {})) apply(path + "/" + key, value);
         feedVersion++;
         st.posts = Object.values(records).filter(p => p && p.id).sort((a,b) => b.createdAt - a.createdAt);
-        if (st.tab === "home" && !st.chatUid && !st.activeGroupId) render();
+        if ((st.tab === "home" || st.tab === "profile") && !st.chatUid && !st.activeGroupId) applyPostBackgroundUpdate();
       });
     }
     function bootApp() {
       watchPosts();
+      watchUnreadInbox();
       loadFastCache();
       updateDockHighlight();
       render();
@@ -2706,7 +3022,13 @@
         refreshVisiblePresence();
       }
     }
+    window.addEventListener("popstate",handleWebAppBack);
+    bindAppBackEntry();
     window.addEventListener("online",restartPresenceCheck);
+    window.addEventListener("online",()=>{watchUnreadInbox();refreshUnreadDisplay();});
+    document.addEventListener("visibilitychange",()=>{
+      if (!document.hidden) {watchUnreadInbox();refreshUnreadDisplay();}
+    });
     window.addEventListener("offline",paintPresence);
     document.addEventListener("visibilitychange",restartPresenceCheck);
     setInterval(renewPresence,12000);
