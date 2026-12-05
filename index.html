@@ -289,6 +289,19 @@
       if (!u.id && u.uid) u.id = u.uid;
       return u;
     }
+    function telegramContact(raw) {
+      const text = String(raw || "").trim();
+      if (!text || text.length > 140) return null;
+      let path = text;
+      if (/^(?:https?:\/\/)?(?:www\.)?t\.me\//i.test(text)) {
+        path = text.replace(/^(?:https?:\/\/)?(?:www\.)?t\.me\//i,"").replace(/\/$/,"");
+      } else {
+        path = text.replace(/^@/,"");
+      }
+      if (/^[a-zA-Z][a-zA-Z0-9_]{3,31}$/.test(path)) return { href: "https://t.me/" + path, label: "@" + path };
+      if (/^(?:\+|joinchat\/)[A-Za-z0-9_-]{8,90}$/.test(path) && /t\.me\//i.test(text)) return { href: "https://t.me/" + path, label: "Telegram အဖွဲ့" };
+      return null;
+    }
     function getUserAvatar(u) {
       if (!u) return "";
       return u.avatar || u.photo || u.photoURL || u.img || "";
@@ -1974,7 +1987,7 @@
             const av = getUserAvatar(u);
             lightUsers[k] = {
               id: u.id || u.uid || k, name: u.name, blueMark: u.blueMark || u.verified,
-              isAdmin: u.isAdmin, friends: u.friends, avatar: (av && av.length < 180000) ? av : ""
+              isAdmin: u.isAdmin, friends: u.friends, telegram: telegramContact(u.telegram)?.href || "", avatar: (av && av.length < 180000) ? av : ""
             };
           }
         });
@@ -2236,24 +2249,40 @@
             </div>
             <input id="profNameInp" type="text" value="${esc(st.me.name || "")}" placeholder="အမည်" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white" />
             <textarea id="profBioInp" rows="3" placeholder="Bio / မိမိအကြောင်း" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm text-white">${esc(st.me.bio || "")}</textarea>
-            <button type="button" onclick="saveProfileEdit()" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-bold text-sm">သိမ်းဆည်းမည်</button>
+            <label for="profTelegramInp" class="block text-xs font-bold text-sky-300">Telegram လင့်ခ် (မထည့်လည်းရ)</label>
+            <input id="profTelegramInp" type="text" inputmode="url" maxlength="140" autocapitalize="off" spellcheck="false" value="${esc(st.me.telegram || "")}" placeholder="@username သို့ https://t.me/username" class="w-full bg-slate-900 border border-sky-500/30 rounded-xl px-3.5 py-2.5 text-sm text-white"/>
+            <p class="text-xs text-slate-400">ဒီလင့်ခ်ကို မင်း Profile ကြည့်သူတွေ မြင်မယ်။ ဖယ်ချင်ရင် ကွက်ကို ရှင်းပြီး သိမ်းပါ။</p>
+            <button id="saveProfileBtn" type="button" onclick="saveProfileEdit()" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-bold text-sm">သိမ်းဆည်းမည်</button>
           </div>
         </div>`;
     }
 
     async function saveProfileEdit() {
-      const name = (document.getElementById("profNameInp").value || "").trim();
-      const bio = (document.getElementById("profBioInp").value || "").trim();
+      const field = document.getElementById("profNameInp"), btn = document.getElementById("saveProfileBtn");
+      if (!st.me || !field || !btn || btn.disabled) return;
+      const uid = st.me.id, name = field.value.trim();
+      const bio = document.getElementById("profBioInp").value.trim();
+      const raw = document.getElementById("profTelegramInp").value.trim();
       if (!name) return toast("အမည်ထည့်ပါ");
-      st.me.name = name;
-      st.me.bio = bio;
-      if (st.users[st.me.id]) { st.users[st.me.id].name = name; st.users[st.me.id].bio = bio; }
-      saveMe();
-      saveFastCache();
-      closeModal();
-      render();
-      await fbPatch(`users/${st.me.id}`, { name, bio }).catch(() => {});
-      toast("✓ Profile ပြင်ဆင်ပြီးပါပြီ");
+      const patch = {name,bio};
+      if (raw !== String(st.me.telegram || "").trim()) {
+        const link = telegramContact(raw);
+        if (raw && !link) return toast("မှန်ကန်တဲ့ Telegram @username သို့ t.me လင့်ခ် ထည့်ပါ");
+        patch.telegram = link ? link.href : "";
+      }
+      btn.disabled = true;
+      try {
+        const result = await fbPatch(`users/${uid}`, patch);
+        if (!result.ok) throw Error("Profile save failed");
+        if (!st.me || st.me.id !== uid) return;
+        Object.assign(st.me,patch);
+        if (st.users[uid]) Object.assign(st.users[uid],patch);
+        saveMe(); saveFastCache();
+        if (document.getElementById("profNameInp") === field) closeModal();
+        if (!st.chatUid && !st.activeGroupId) render();
+        toast("✓ Profile ပြင်ဆင်ပြီးပါပြီ");
+      } catch (e) { toast("Profile မသိမ်းနိုင်သေးပါ။ ပြန်စမ်းပါ။"); }
+      finally { btn.disabled = false; }
     }
 
     async function toggleUserBlueMark(uid) {
@@ -2492,6 +2521,7 @@
         const u = uInfo(uid);
         const isMe = uid === st.me.id;
         const coverImg = getUserCover(u);
+        const telegram = restoreBlocked(uid) ? null : telegramContact(u.telegram);
         const myFriends = Array.isArray(st.me.friends) ? st.me.friends : [];
         const isFri = myFriends.includes(uid);
         const isReq = Boolean(st.sentReqs[uid]);
@@ -2527,6 +2557,7 @@
                   <h2 class="text-lg font-extrabold text-white flex items-center justify-center gap-1">${esc(u.name)} ${blueBadge(u)}</h2>
                   <div onclick="if(navigator.clipboard)navigator.clipboard.writeText('${esc(uid)}');toast('User ID ကူးပြီးပါပြီ')" class="text-xs text-slate-400 font-mono mt-0.5 cursor-pointer">${esc(uid)} 📋</div>
                   ${u.bio ? `<p class="text-xs text-slate-300 mt-2 max-w-xs mx-auto">${esc(u.bio)}</p>` : ""}
+                  ${telegram ? `<a href="${esc(telegram.href)}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-sky-500/15 border border-sky-500/40 text-sky-300 text-sm font-bold">✈️ Telegram: ${esc(telegram.label)}</a>` : ""}
                 </div>
 
                 <div class="flex justify-center gap-6 py-2 border-y border-slate-800/80 text-xs">
