@@ -56,7 +56,9 @@
     .ppw-profile-summary { padding:8px 14px 10px; }
     .ppw-profile-identity { display:grid; grid-template-columns:64px minmax(0,1fr); gap:11px; align-items:center; }
     .ppw-profile-face { position:relative; align-self:center; }
-    .ppw-profile-face-edit { position:absolute; right:-5px; bottom:-4px; width:38px; min-height:38px; }
+    .ppw-profile-face-edit { position:absolute; right:-7px; bottom:-5px; width:44px; min-width:44px; min-height:44px; height:44px; }
+    .ppw-profile-face-edit-icon { position:absolute; right:0; bottom:0; width:24px; height:24px; display:grid; place-items:center; border:2px solid #0f172a; border-radius:50%; background:#047857; color:#fff; pointer-events:none; }
+    .ppw-profile-face-edit-icon svg { width:13px; height:13px; }
     .ppw-profile-details { min-width:0; }
     .ppw-profile-name { font-size:clamp(16px,4.2vw,21px); line-height:1.35; overflow-wrap:anywhere; }
     .ppw-profile-meta { display:flex; align-items:center; column-gap:9px; flex-wrap:wrap; min-height:32px; }
@@ -71,6 +73,12 @@
     .voice-row {display:flex;align-items:center;gap:7px;min-width:0;}
     .voice-play {display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:50%;border:1px solid currentColor;background:#0003;font-size:13px;touch-action:manipulation;}
     .voice-play:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+    #msgBox {overscroll-behavior-x:none;}
+    #msgBox [data-mid], #msgBox .voice-note, #msgBox .voice-note button {touch-action:pan-y pinch-zoom;}
+    .voice-forward {color:inherit;flex:0 0 34px;min-height:42px;display:grid;place-items:center;font-size:18px;border-radius:50%;}
+    .voice-forward:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+    #fwdOv [data-forward-target][aria-pressed="true"] {border-color:#38bdf8;color:#7dd3fc;}
+    #fwdOv [data-forward-send]:disabled {opacity:.45;cursor:not-allowed;}
     .voice-wave {--voice-played:0%;position:relative;flex:1;min-width:24px;height:24px;}
     .voice-wave-bars {position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;gap:1px;overflow:hidden;}
     .voice-wave-bars > i {display:block;flex:0 1 2px;min-width:1px;border-radius:4px;background:currentColor;}
@@ -79,6 +87,26 @@
     .voice-time {color:#f1f5f9;font-size:.68rem;font-variant-numeric:tabular-nums;white-space:nowrap;}
     .voice-error {color:#fecaca;font-size:.7rem;line-height:1.45;overflow-wrap:anywhere;}
     .voice-error:empty {display:none;}
+    .market-sticker-btn {display:flex; align-items:center; justify-content:center; flex:none; width:38px; height:40px; border-radius:9999px; background:#233546; color:#e1f5ef; font-size:18px;}
+    .market-sticker-btn[aria-expanded="true"] {color:#53e4a9; box-shadow:inset 0 0 0 1px #53e4a9;}
+    #marketStickerPanel {flex:none; max-height:min(44dvh,280px); overflow-y:auto; overscroll-behavior:contain; background:#10202c; padding:8px 10px 10px; border-top:1px solid #34505c;}
+    #marketStickerPanel[hidden] {display:none!important;}
+    .market-sticker-grid {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px;}
+    .market-sticker-option {min-width:0; padding:3px 2px 6px; border-radius:9px; text-align:center; background:#182c37; border:1px solid #34505c; color:#f2fff8; font-size:.72rem; font-weight:700; line-height:1.45; overflow-wrap:anywhere;}
+    .market-sticker-option svg {display:block; width:100%; height:51px;}
+    .market-sticker {display:block; width:126px; max-width:100%; border-radius:12px; text-align:center; padding:3px 4px 5px; background:#263b40; color:#fff; font-size:.77rem; font-weight:700; line-height:1.5; overflow-wrap:anywhere;}
+    .market-sticker svg {width:102px; max-width:100%; height:78px; display:block; margin:auto;}
+    .market-sticker[data-tonality="mint"] {background:#27493f;}
+    .market-sticker[data-tonality="gold"] {background:#4d4633;}
+    .market-sticker[data-tonality="lavender"] {background:#433957;}
+    .market-sticker[data-tonality="rose"] {background:#4f3646;}
+    .market-sticker[data-tonality="sky"] {background:#2d4660;}
+    .market-sticker[data-tonality="leaf"] {background:#384e3d;}
+    @media (max-width:360px) {
+      [data-chat-compose] {gap:5px!important; padding-left:6px!important; padding-right:6px!important;}
+      .market-sticker-btn {width:34px;}
+      #msgInp {padding-left:8px!important; padding-right:8px!important;}
+    }
   </style>
 </head>
 <body class="min-h-screen pb-24 select-none">
@@ -1502,6 +1530,7 @@
 
     function openImageViewer(src) {
       if (!src) return;
+      pauseInlineReel();
       const ov = document.createElement("div");
       ov.className = "fixed inset-0 z-[85] bg-black/95 flex items-center justify-center p-2";
       ov.onclick = () => ov.remove();
@@ -1592,7 +1621,7 @@
         const sp = p.sharedPost;
         const su = uInfo(sp.authorId);
         const spMedia = sp.video
-          ? `<video src="${sp.video}" controls playsinline class="w-full max-h-96 bg-black object-contain"></video>`
+          ? `<video data-inline-reel src="${sp.video}" controls playsinline class="w-full max-h-96 bg-black object-contain"></video>`
           : (sp.image ? `<img onclick="openImageViewer(this.src)" src="${sp.image}" class="w-full max-h-96 object-cover cursor-zoom-in" />` : "");
         sharedEmbedHtml = `
           <div class="mx-3.5 mb-2.5 rounded-2xl border border-slate-700/80 bg-slate-900/70 overflow-hidden">
@@ -1609,7 +1638,7 @@
       }
 
       const mediaHtml = p.video
-        ? `<video src="${p.video}" controls playsinline class="w-full max-h-[520px] bg-black object-contain"></video>`
+        ? `<video data-inline-reel src="${p.video}" controls playsinline class="w-full max-h-[520px] bg-black object-contain"></video>`
         : (p.image ? `<img onclick="openImageViewer(this.src)" src="${p.image}" class="w-full max-h-[520px] object-cover bg-slate-950 cursor-zoom-in" />` : "");
 
       const rxInfo = getPostReactionInfo(p);
@@ -1974,6 +2003,7 @@
       take.stream?.getTracks().forEach(track=>track.stop());
     }
     function closeChatRoom() {
+      closeForwardModal(false);
       stopChatDelivery();
       cancelVoiceCapture();
       if (_roomES) { try { _roomES.close(); } catch (e) {} _roomES = null; }
@@ -2095,6 +2125,125 @@
       hintActiveRoomDelivery();
     }
 
+    // Original, bundled drawings. A message carries an ID and readable Burmese text, never SVG markup.
+    const MARKET_STICKERS = Object.freeze({
+      available: {
+        text: "ရှိသေးလား", color: "mint", art: `
+          <path fill="#b8f4dd" stroke="none" d="M14 68c-7-25 3-48 24-51 13-3 23 3 34 0 16-5 33 7 37 22 6 20-2 41-23 45H41c-14-1-23-6-27-16z"/>
+          <path fill="#fff6db" d="M26 37h74l-3-14H30z"/>
+          <path fill="#f5a759" d="M27 34h73l1 9c-5 4-8 4-13 0-4 5-10 5-14 0-4 5-10 5-14 0-5 5-10 5-15 0-4 5-10 5-15 0-4 4-10 4-13 0z"/>
+          <path fill="#fed490" d="M35 47v37h52V47"/>
+          <path fill="#fff9eb" d="M50 69c-7-10 7-14 14-14 12 0 22 6 22 15 0 8-7 12-17 12-10 0-18-5-19-13z"/>
+          <path fill="#fff9eb" d="M57 62c-6-7-8-14-4-16 4-3 8 5 10 12m12 1c2-13 9-17 11-13 2 4-4 15-7 18"/>
+          <path stroke="#9a6058" d="M61 69h.5m14-.5h.5m-11 5 3-2 3 1"/>
+          <path fill="#f5bb9d" stroke="none" d="M55 72a4 3 0 1 0 8 0 4 3 0 1 0-8 0zm22-1a4 3 0 0 0 8 0 4 3 0 0 0-8 0z"/>
+          <path fill="#fff9ec" d="M90 54a11 11 0 1 1 9 12l-6 4 1-7"/>
+          <path stroke="#32765f" d="M97 54c1-4 8-5 9-1 1 3-4 4-4 6m0 3h0"/>
+          <path stroke="#9a725a" d="M24 83h78"/>
+        `
+      },
+      bargain: {
+        text: "ဈေးညှိလို့ရပါတယ်", color: "gold", art: `
+          <path fill="#ffe5a9" stroke="none" d="M17 42c3-18 23-28 39-20 15 8 30-6 46 2 16 9 18 33 7 49-10 13-27 12-48 11-21 0-45-1-47-23-1-6 1-14 3-19z"/>
+          <path fill="#f6ad70" d="M39 56 35 39c0-6 12 1 19 8a42 42 0 0 1 25 0c8-9 20-13 18-6l-3 18c5 14-2 24-22 26-20 3-38-7-37-17 0-4 1-7 4-12z"/>
+          <path fill="#fff8e9" d="M43 65c9 2 14 12 23 13 9 0 17-11 27-16 5 13-5 20-22 21-14 0-27-3-31-10z"/>
+          <path stroke="#61504a" d="M51 61q4-4 8 0m17-1q3-5 7-1m-19 7 4 2 4-3m-4 3q0 4 5 4"/>
+          <path fill="#fffaf1" d="M12 29q0-10 18-10c10 0 17 3 17 9 0 8-8 10-17 10l-8 6 2-7c-9-1-12-4-12-8z"/>
+          <path fill="#fffaf1" d="M96 43c0-8 8-10 14-10 8 0 13 3 13 8 0 6-5 9-13 9l-6 5 1-6c-6 0-9-3-9-6z"/>
+          <path stroke="#96764a" d="M21 29h16m65 12h11m-11 4h7"/>
+          <path fill="#ed906a" stroke="none" d="M45 62a5 3 0 1 0 10 0 5 3 0 1 0-10 0zm36 0a5 3 0 1 0 10 0 5 3 0 1 0-10 0z"/>
+        `
+      },
+      buy: {
+        text: "ဝယ်မယ်", color: "lavender", art: `
+          <path fill="#e8deff" stroke="none" d="M18 64c-6-20 2-36 19-39 12-2 23 8 35 3 18-7 37-8 44 12 5 17-2 37-16 43H38c-9 0-17-8-20-19z"/>
+          <path fill="#d29b6a" d="M29 45a10 10 0 1 1 17-9m23 1a10 10 0 1 1 13 12"/>
+          <path fill="#e7b383" d="M24 57c0-14 11-23 31-23 19 0 32 9 32 24 0 15-13 24-31 24-21 0-32-9-32-25z"/>
+          <path fill="#fff3da" stroke="none" d="M42 63c0-5 6-9 14-9s14 4 14 9-5 9-14 9-14-4-14-9z"/>
+          <path stroke="#604849" d="M39 53h.5m29 0h.5m-17 8 4 3 4-3m-4 3q3 5 7 3"/>
+          <path fill="#efa881" stroke="none" d="M31 61a5 3 0 1 0 10 0 5 3 0 1 0-10 0zm43 1a4 3 0 1 0 8 0 4 3 0 1 0-8 0z"/>
+          <path fill="#64c9a6" d="M32 30c3-13 13-17 25-16 13 1 20 7 22 17-18-3-24-1-27 5zm-1 0c10 0 20 2 31 5 10 3 17 3 21-1-18-6-32-9-52-4z"/>
+          <path fill="#f6bf68" d="m81 62-6 22h36l-5-22z"/>
+          <path d="M85 65c0-10 16-10 16 0m-21 6h29m-31 7h32m-22-10v14m11-14v14" stroke="#956843"/>
+          <path d="m110 47 3-6m4 10 6-4m-6 10 6 1" stroke="#8067a1"/>
+        `
+      },
+      agree: {
+        text: "သဘောတူပါတယ်", color: "rose", art: `
+          <path fill="#ffe2e7" stroke="none" d="M14 46c8-22 25-25 48-23 24 2 47-5 55 17 7 18 1 39-19 46H36C18 85 6 67 14 46z"/>
+          <path fill="#fff0c9" d="m29 53-7-15 16 6c10-4 21 0 26 7l8 15c4 13-9 20-24 20-14 0-25-6-25-16 0-7 0-10 6-17z"/>
+          <path fill="#ccab84" d="m79 46 13-9-2 16c10 1 18 8 17 17-1 10-9 15-25 15-14 0-26-6-25-17 0-8 8-17 22-22z"/>
+          <path stroke="#65434b" d="M31 64q4-6 8-1m12 0q4-6 8-2m19 2q4-5 8-1m9 0q4-5 8-1m-60 9q4 4 8 0m34 0q4 4 8 0"/>
+          <path fill="#ffd689" stroke="none" d="M30 68a4 4 0 1 0 8 0 4 4 0 1 0-8 0zm68 0a4 4 0 1 0 8 0 4 4 0 1 0-8 0z"/>
+          <path fill="#f4a18d" d="M60 37c-4-5-11-4-10 3 1 5 11 10 11 10s10-6 11-10c2-7-7-8-12-3z"/>
+          <path fill="#faf7ee" d="M46 78q7-6 17-2 6-5 14 2l-5 6q-8 3-14 0z"/>
+          <path d="m54 79 4 3m2-5 4 4m.5-5 5 4" stroke="#9d7774"/>
+        `
+      },
+      sold: {
+        text: "ရောင်းပြီးပါပြီ", color: "sky", art: `
+          <path fill="#d6eeff" stroke="none" d="M19 66c-8-21-3-36 19-39 10-1 17 5 28 3 21-5 33-10 45 2 13 15 10 34-6 49-9 8-62 8-75 3-6-2-10-11-11-18z"/>
+          <path fill="#fed9a0" d="M23 47h82v35H23z"/>
+          <path fill="#6fc3b9" d="m19 44 8-18h73l11 18v11c-6 4-11 3-15-1-4 5-9 5-13 0-4 5-8 5-12 0-4 5-9 5-13 0-4 5-9 5-13 0-4 5-8 5-13 0-4 5-8 4-13 1z"/>
+          <path fill="#fff1d5" d="M35 59h57v16H35z"/>
+          <path stroke="#98684e" d="M21 82h86m-56-16h12m3 5h15"/>
+          <path fill="#e99d72" d="M34 61c-7-1-13 2-15 10-2 9 4 17 12 18 10 1 19-3 21-12s-7-15-18-16z"/>
+          <path fill="#f5bc8c" d="M16 77c-4-5-2-9 1-11m36 9c2 7 0 11-3 13"/>
+          <path stroke="#654047" d="M24 74q3-4 6 0m7-1q3-4 6 0m-12 6q3 4 7 0"/>
+          <path d="M95 65h9m-4.5-4.5v9" stroke="#b9765a"/>
+        `
+      },
+      thanks: {
+        text: "ကျေးဇူးတင်ပါတယ်", color: "leaf", art: `
+          <path fill="#e5f6c2" stroke="none" d="M20 72C5 49 22 24 39 24c13 0 21 9 34 3 19-10 40 1 43 19 3 21-12 39-35 39H46c-12 0-20-5-26-13z"/>
+          <path fill="#68b29b" d="M34 87q3-19 21-23l21 2q18 6 18 21z"/>
+          <path fill="#f4cc94" d="M33 44 35 29c1-5 13 2 18 7 8-1 16-1 24 1 6-6 17-13 18-7l3 17c4 7 4 16 0 23-7 12-24 16-38 14-18-2-34-10-33-24 0-7 2-11 6-16z"/>
+          <path fill="#fff3d1" stroke="none" d="M55 66a15 10 0 1 0 30 0 15 10 0 1 0-30 0z"/>
+          <path stroke="#685140" d="M46 58q4-4 8 0m20 0q4-4 8 0m-18 6 3 3 4-3m-5 5q3 3 6 0"/>
+          <path fill="#ffe6a1" stroke="none" d="M33 61a7 5 0 1 0 14 0 7 5 0 1 0-14 0zm53 1a7 5 0 1 0 14 0 7 5 0 1 0-14 0z"/>
+          <path fill="#fff0cc" d="M60 86q-3-8 1-14c3-5 6-4 6 0v12m0 2q3-4 6-9 2-4-1-7-3-2-5 4"/>
+          <path d="M24 39l-5-4m2 13-7-1m84-13 5-5m0 12 7-3" stroke="#7c976e"/>
+          <path stroke="#d0f3d0" d="m41 82 9 4m35-4-8 5"/>
+        `
+      }
+    });
+
+    function marketSticker(id) {
+      return typeof id === "string" && Object.prototype.hasOwnProperty.call(MARKET_STICKERS,id) ? MARKET_STICKERS[id] : null;
+    }
+    function marketStickerSvg(spec) {
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 100" aria-hidden="true" focusable="false"><g fill="none" stroke="#523f49" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round">${spec.art}</g></svg>`;
+    }
+    function renderMarketSticker(spec) {
+      return `<div data-chat-sticker class="market-sticker" data-tonality="${spec.color}">${marketStickerSvg(spec)}<div data-msg-text>${esc(spec.text)}</div></div>`;
+    }
+    function renderMarketStickerPanel() {
+      return `<section id="marketStickerPanel" aria-label="Chat stickers" hidden onkeydown="if(event.key==='Escape'){event.stopPropagation();toggleMarketStickers(false,true)}">
+        <div class="flex items-center justify-between pb-1.5">
+          <h3 class="text-xs font-bold text-emerald-300">ဈေးစကား စတစ်ကာများ</h3>
+          <button type="button" aria-label="စတစ်ကာ ပိတ်ရန်" onclick="toggleMarketStickers(false,true)" class="w-8 h-8 rounded-full bg-slate-700 text-white text-xs">✕</button>
+        </div>
+        <div class="market-sticker-grid">${Object.entries(MARKET_STICKERS).map(([id,spec])=>`
+          <button type="button" data-send-sticker="${id}" onclick="sendMarketSticker(this.dataset.sendSticker)" class="market-sticker-option" aria-label="${esc(spec.text)} စတစ်ကာ ပို့ရန်">
+             ${marketStickerSvg(spec)}<span>${esc(spec.text)}</span>
+          </button>`).join("")}</div>
+      </section>`;
+    }
+    function toggleMarketStickers(open, restoreFocus = false, focusOption = false) {
+      const panel=document.getElementById("marketStickerPanel"), btn=document.getElementById("marketStickerToggle");
+      if (!panel || !btn) return;
+      const visible = typeof open === "boolean" ? open : panel.hidden;
+      panel.hidden = !visible;
+      btn.setAttribute("aria-expanded", String(visible));
+      if (visible && focusOption) panel.querySelector("[data-send-sticker]")?.focus({preventScroll:true});
+      if (!visible && restoreFocus) btn.focus({preventScroll:true});
+    }
+    async function sendMarketSticker(id) {
+      if (!marketSticker(id) || !document.getElementById("marketStickerPanel") || !activeRidNow()) return;
+      toggleMarketStickers(false,true);
+      await sendPayload({stickerId:id});
+    }
+
     function openChat(uid) {
       closeChatRoom();
       st.chatUid = uid;
@@ -2118,13 +2267,15 @@
           <div id="msgBox" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div>
           <div id="msgActionBar"></div>
           <div id="replyBar" class="hidden px-3.5 py-2 bg-[#0f172a] border-t border-slate-800 flex items-center justify-between text-xs"></div>
+          ${renderMarketStickerPanel()}
           <div data-chat-compose class="p-2.5 bg-[#0f172a] border-t border-slate-800 flex items-center gap-2">
             <button id="micBtn" type="button" onclick="toggleVoiceRec()" class="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0">🎙️</button>
             <label class="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0 cursor-pointer">
               🖼️
               <input type="file" accept="image/*" class="hidden" onchange="sendChatImage(this)" />
             </label>
-            <input id="msgInp" type="text" placeholder="Message..." onkeydown="if(event.key==='Enter')sendTextMsg()" class="flex-1 bg-slate-900 border border-slate-700 rounded-full px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <button id="marketStickerToggle" type="button" onclick="toggleMarketStickers(undefined,false,event.detail===0)" class="market-sticker-btn" aria-label="စတစ်ကာများ" aria-controls="marketStickerPanel" aria-expanded="false"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12A2.5 2.5 0 0 1 20.5 6v8l-6.5 6.5H6A2.5 2.5 0 0 1 3.5 18V6A2.5 2.5 0 0 1 6 3.5Z"/><path d="M14 20v-3.5a2.5 2.5 0 0 1 2.5-2.5h3.4M8 8.5h.1m7.9 0h.1M8.5 12.5q2 2.5 4 0"/></svg></button>
+            <input id="msgInp" type="text" placeholder="Message..." onkeydown="if(event.key==='Enter')sendTextMsg()" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-full px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
             <button type="button" onclick="sendTextMsg()" class="px-4 py-2.5 rounded-full bg-emerald-600 text-white text-sm font-bold shrink-0">ပို့</button>
           </div>
         </div>`;
@@ -2164,13 +2315,15 @@
           <div id="msgBox" class="flex-1 overflow-y-auto p-3.5 space-y-2.5"></div>
           <div id="msgActionBar"></div>
           <div id="replyBar" class="hidden px-3.5 py-2 bg-[#0f172a] border-t border-slate-800 flex items-center justify-between text-xs"></div>
+          ${renderMarketStickerPanel()}
           <div data-chat-compose class="p-2.5 bg-[#0f172a] border-t border-slate-800 flex items-center gap-2">
             <button id="micBtn" type="button" onclick="toggleVoiceRec()" class="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0">🎙️</button>
             <label class="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center shrink-0 cursor-pointer">
               🖼️
               <input type="file" accept="image/*" class="hidden" onchange="sendChatImage(this)" />
             </label>
-            <input id="msgInp" type="text" placeholder="ကြားခံ Group ထဲ စာပို့ရန်..." onkeydown="if(event.key==='Enter')sendTextMsg()" class="flex-1 bg-slate-900 border border-slate-700 rounded-full px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <button id="marketStickerToggle" type="button" onclick="toggleMarketStickers(undefined,false,event.detail===0)" class="market-sticker-btn" aria-label="စတစ်ကာများ" aria-controls="marketStickerPanel" aria-expanded="false"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12A2.5 2.5 0 0 1 20.5 6v8l-6.5 6.5H6A2.5 2.5 0 0 1 3.5 18V6A2.5 2.5 0 0 1 6 3.5Z"/><path d="M14 20v-3.5a2.5 2.5 0 0 1 2.5-2.5h3.4M8 8.5h.1m7.9 0h.1M8.5 12.5q2 2.5 4 0"/></svg></button>
+            <input id="msgInp" type="text" placeholder="ကြားခံ Group ထဲ စာပို့ရန်..." onkeydown="if(event.key==='Enter')sendTextMsg()" class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-full px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
             <button type="button" onclick="sendTextMsg()" class="px-4 py-2.5 rounded-full bg-emerald-600 text-white text-sm font-bold shrink-0">ပို့</button>
           </div>
         </div>`;
@@ -2247,8 +2400,11 @@
       toast("✅ Group ပိတ်သိမ်းပြီးပါပြီ");
     }
 
-    async function sendPayload({ text = "", image = "", audio = "", audioDur = 0 }) {
+    async function sendPayload({ text = "", image = "", audio = "", audioDur = 0, stickerId = "" }) {
       if (!st.me || (!st.chatUid && !st.activeGroupId)) return;
+      const spec=marketSticker(stickerId);
+      if (stickerId && !spec) return;
+      if (spec) {text=spec.text; image=""; audio=""; audioDur=0;}
       const isGrp = Boolean(st.activeGroupId);
       const peer = st.chatUid;
       const rid = isGrp ? st.activeGroupId : canonRid(st.me.id, peer);
@@ -2256,6 +2412,7 @@
 
       const m = {
         id: mid, senderId: st.me.id, text, image, audio, audioDur,
+        ...(spec ? {stickerId} : {}),
         replyTo: st.replyTarget ? { ...st.replyTarget } : null,
         createdAt: Date.now(), _status: "sending"
       };
@@ -2433,6 +2590,7 @@
           <button type="button" class="voice-play" id="aud-btn-${id}" data-voice-id="${id}" aria-label="အသံဖွင့်ရန်" aria-pressed="false" onclick="event.stopPropagation();toggleVoicePlay(this.dataset.voiceId,activeRidNow())">▶</button>
           <span class="voice-wave" role="progressbar" aria-label="အသံဖွင့်ထားသည့်အပိုင်း" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">${voiceWaveBars(bars,true)}${voiceWaveBars(bars,false)}</span>
           <span class="voice-time">${fmtS(voiceSeconds(Number(m.audioDur)))}</span>
+          <button type="button" class="voice-forward" id="voice-fwd-${id}" data-voice-id="${id}" aria-label="အသံမက်ဆေ့ချ် ဆင့်ပို့ရန်" title="Forward" onclick="event.stopPropagation();openForwardModal(activeRidNow(),this.dataset.voiceId,this)">↪</button>
         </div>
         <p role="status" class="voice-error"></p>
       </div>`;
@@ -2597,50 +2755,95 @@
       }
     }
 
-    function openForwardModal(srcRid, mid) {
-      document.getElementById("msgActionBar").innerHTML = "";
-      const targets = Object.values(st.users || {}).filter(u => u && u.id && u.id !== st.me.id);
-      const ov = document.createElement("div");
-      ov.id = "fwdOv";
-      ov.className = "fixed inset-0 z-[70] bg-black/80 flex items-end sm:items-center justify-center p-3";
-      ov.onclick = () => ov.remove();
-      ov.innerHTML = `
-        <div onclick="event.stopPropagation()" class="w-full max-w-md bg-[#0f172a] border border-sky-500/40 rounded-3xl p-4 space-y-3 max-h-[75vh] flex flex-col animate-pop">
-          <div class="flex justify-between items-center">
-            <h3 class="font-bold text-sky-300">↪️ Forward ပို့ရန်</h3>
-            <button type="button" onclick="document.getElementById('fwdOv').remove()" class="w-8 h-8 rounded-full bg-slate-800 text-xs font-bold">✕</button>
-          </div>
-          <div class="flex-1 overflow-y-auto space-y-2">
-            ${targets.map(u => `
-              <div class="p-2.5 rounded-2xl bg-slate-900 flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">${avatar(u, "w-8 h-8 text-xs")}<span class="text-sm font-bold text-white truncate">${esc(u.name)}</span></div>
-                <button type="button" onclick="sendForward('${srcRid}','${mid}','${u.id}',this)" class="px-3.5 py-1.5 rounded-xl bg-sky-600 text-xs font-bold text-white">ပို့</button>
-              </div>`).join("")}
-          </div>
-        </div>`;
-      document.body.appendChild(ov);
+    function closeForwardModal(restoreFocus = true) {
+      const picker=document.getElementById("fwdOv");
+      if(picker?.id!=="fwdOv")return;
+      picker.remove();
+      if(restoreFocus) {
+        const anchor=picker.returnFocus?.isConnected ? picker.returnFocus : document.getElementById("voice-fwd-"+picker.dataset.sourceMid);
+        anchor?.focus({preventScroll:true});
+      }
     }
 
-    async function sendForward(srcRid, mid, toUid, btn) {
-      const src = st.chats[srcRid] && st.chats[srcRid][mid];
-      if (!src) return;
-      if (btn) { btn.disabled = true; btn.textContent = "✓"; }
-      const tRid = canonRid(st.me.id, toUid);
+    function openForwardModal(srcRid, mid, opener) {
+      if(!st.me || srcRid!==activeRidNow() || !st.chats[srcRid]?.[mid])return;
+      const actions=document.getElementById("msgActionBar");
+      if(actions)actions.innerHTML="";
+      if(document.getElementById("fwdOv"))return;
+      const targets = Object.values(st.users || {}).filter(u => u && validInboxKey(u.id) && u.id !== st.me.id && !restoreBlocked(u.id));
+      const ov = document.createElement("div");
+      ov.id = "fwdOv";
+      ov.returnFocus=opener || document.getElementById("voice-fwd-"+mid);
+      ov.dataset.sourceMid=mid;
+      ov.className = "fixed inset-0 z-[70] bg-black/80 flex items-end sm:items-center justify-center p-3";
+      ov.addEventListener("click",event=>{if(event.target===ov)closeForwardModal();});
+      ov.addEventListener("keydown",event=>{
+        if(event.key==="Escape") {event.preventDefault();event.stopPropagation();closeForwardModal();return;}
+        if(event.key!=="Tab")return;
+        const buttons=[...ov.querySelectorAll("button:not(:disabled)")];
+        if(event.shiftKey && document.activeElement===buttons[0]) {event.preventDefault();buttons.at(-1)?.focus();}
+        else if(!event.shiftKey && document.activeElement===buttons.at(-1)) {event.preventDefault();buttons[0]?.focus();}
+      });
+      ov.innerHTML = `
+        <section role="dialog" aria-modal="true" aria-labelledby="ppwForwardTitle" class="w-full max-w-md bg-[#0f172a] border border-sky-500/40 rounded-3xl p-4 space-y-3 max-h-[75vh] flex flex-col">
+          <div class="flex justify-between items-center">
+            <h3 id="ppwForwardTitle" class="font-bold text-sky-300">↪️ Forward ပို့ရန်</h3>
+            <button type="button" data-forward-close aria-label="Forward ပိတ်ရန်" class="w-11 h-11 rounded-full bg-slate-800 text-sm font-bold">✕</button>
+          </div>
+          <p class="text-xs text-slate-300">လက်ခံမည့်သူကို ရွေးပြီးမှ ဆင့်ပို့ပါ။</p>
+          <div class="flex-1 overflow-y-auto space-y-2">
+            ${targets.length ? targets.map(u => `
+              <button type="button" data-forward-target="${esc(u.id)}" aria-pressed="false" class="w-full min-h-[44px] p-2.5 rounded-2xl bg-slate-900 border border-slate-700 flex items-center gap-2 text-left"><span>${avatar(u, "w-8 h-8 text-xs")}</span><span class="text-sm font-bold truncate">${esc(u.name)}</span></button>`).join("") : '<p class="text-sm text-slate-400">လက်ခံနိုင်မည့်သူ မတွေ့ပါ။</p>'}
+          </div>
+          <button type="button" data-forward-send disabled class="min-h-[44px] px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-bold">ဆင့်ပို့မည်</button>
+          <p data-forward-result role="status" class="empty:hidden text-xs text-rose-200"></p>
+        </section>`;
+      const confirmButton=ov.querySelector("[data-forward-send]");
+      const recipientButtons=[...ov.querySelectorAll("[data-forward-target]")];
+      let selected="";
+      for(const button of recipientButtons) button.addEventListener("click",()=>{
+        if(ov.pending)return;
+        selected=button.dataset.forwardTarget;
+        for(const candidate of recipientButtons)candidate.setAttribute("aria-pressed",String(candidate===button));
+        confirmButton.disabled=false;
+        ov.querySelector("[data-forward-result]").textContent="";
+      });
+      confirmButton.addEventListener("click",()=>{if(selected && !ov.pending)sendForward(srcRid,mid,selected,confirmButton,ov);});
+      ov.querySelector("[data-forward-close]").addEventListener("click",()=>closeForwardModal());
+      document.body.appendChild(ov);
+      ov.querySelector("[data-forward-close]").focus({preventScroll:true});
+    }
+
+    async function sendForward(srcRid, mid, toUid, btn, picker) {
+      const src=st.chats[srcRid]?.[mid], sender=st.me?.id;
+      if(!src || srcRid!==activeRidNow() || !sender || !validInboxKey(toUid) || toUid===sender || restoreBlocked(toUid) ||
+        !picker || document.getElementById("fwdOv")!==picker || picker.pending || btn.disabled)return;
+      picker.pending=true;
+      const progress=picker.querySelector("[data-forward-result]");
+      btn.disabled=true; btn.textContent="ပို့နေသည်…";
+      const tRid = canonRid(sender, toUid);
       const nMid = `M-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const savedDuration=voiceSeconds(Number(src.audioDur));
+      const liveDuration=voicePlayer?.rid===srcRid && voicePlayer.mid===mid
+        ? voiceSeconds(voicePlayer.audio?.duration) || voiceSeconds(voicePlayer.decodedDuration) : 0;
       const fwd = {
-        id: nMid, senderId: st.me.id, text: src.text || "", image: src.image || "",
-        audio: src.audio || "", audioDur: Number(src.audioDur || 0), forwarded: true, createdAt: Date.now()
+        id: nMid, senderId: sender, text: src.text || "", image: src.image || "",
+        audio: src.audio || "", audioDur: savedDuration || liveDuration, forwarded: true, createdAt: Date.now()
       };
+      const result = await fbPut(`chats/${tRid}/${nMid}`,fwd).catch(()=>null);
+      if(st.me?.id!==sender)return;
+      if (!result?.ok) {
+        picker.pending=false; btn.disabled=false; btn.textContent="ဆင့်ပို့မည်";
+        if(progress)progress.textContent="ဆင့်ပို့လို့ မရသေးပါ။ ပြန်စမ်းကြည့်ပါ။";
+        if(document.getElementById("fwdOv")!==picker)toast("Forward ပို့လို့မရသေးပါ");
+        return;
+      }
       if (!st.chats[tRid]) st.chats[tRid] = {};
       st.chats[tRid][nMid] = { ...fwd, _status: "sent" };
-      const result = await fbPut(`chats/${tRid}/${nMid}`,fwd).catch(()=>null);
-      if (!result?.ok) {
-        delete st.chats[tRid][nMid];
-        if (btn) { btn.disabled=false; btn.textContent="ပို့"; }
-        return toast("Forward ပို့လို့မရသေးပါ");
-      }
+      if(tRid===activeRidNow())renderMsgs();
       updateUserChatIndex(tRid, toUid, fwd);
       notify(toUid, "က မက်ဆေ့ချ် Forward ပို့လိုက်သည် ↪️", "", "message");
+      if(document.getElementById("fwdOv")===picker)closeForwardModal();
       toast("✓ Forward ပို့ပြီးပါပြီ");
     }
 
@@ -2670,17 +2873,47 @@
     }
 
     function bindSwipeReply() {
-      const box = document.getElementById("msgBox");
-      if (!box) return;
-      let sx = 0, mid = "";
-      box.addEventListener("touchstart", e => {
-        const b = e.target.closest("[data-mid]");
-        if (b) { sx = e.touches[0].clientX; mid = b.dataset.mid; }
-      }, { passive: true });
-      box.addEventListener("touchend", e => {
-        if (mid && e.changedTouches[0].clientX - sx > 55) setReply(activeRidNow(), mid);
-        mid = "";
-      }, { passive: true });
+      const box=document.getElementById("msgBox");
+      if(!box)return;
+      let gesture=null, suppressed=null;
+      box.addEventListener("touchstart",event=>{
+        gesture=null;
+        if(event.touches.length!==1 || document.getElementById("fwdOv"))return;
+        const target=event.target.closest?.("[data-mid]"), touch=event.touches[0], rid=activeRidNow();
+        if(!target || !rid || touch.clientX<26 || touch.clientX>window.innerWidth-26)return;
+        gesture={rid,mid:target.dataset.mid,id:touch.identifier,x:touch.clientX,y:touch.clientY,axis:""};
+      },{passive:true});
+      box.addEventListener("touchmove",event=>{
+        if(!gesture)return;
+        if(event.touches.length!==1){gesture=null;return;}
+        const touch=event.touches[0];
+        if(touch.identifier!==gesture.id){gesture=null;return;}
+        const dx=touch.clientX-gesture.x, dy=touch.clientY-gesture.y;
+        if(!gesture.axis && Math.max(Math.abs(dx),Math.abs(dy))>=12)
+          gesture.axis=dx>0 && dx>=Math.abs(dy)*1.4 ? "right" : "other";
+        if(gesture.axis==="right" && event.cancelable)event.preventDefault();
+      },{passive:false});
+      box.addEventListener("touchcancel",()=>{gesture=null;},{passive:true});
+      box.addEventListener("touchend",event=>{
+        const track=gesture;
+        gesture=null;
+        if(!track || track.axis==="other" || track.rid!==activeRidNow())return;
+        const touch=[...event.changedTouches].find(t=>t.identifier===track.id);
+        if(!touch)return;
+        const dx=touch.clientX-track.x, dy=touch.clientY-track.y;
+        if(dx<52 || dx<Math.abs(dy)*1.45)return;
+        const message=st.chats[track.rid]?.[track.mid];
+        if(!message)return;
+        if(event.cancelable)event.preventDefault();
+        suppressed={mid:track.mid,until:Date.now()+450};
+        if(message.audio)openForwardModal(track.rid,track.mid);
+        else setReply(track.rid,track.mid);
+      },{passive:false});
+      box.addEventListener("click",event=>{
+        if(suppressed && Date.now()<suppressed.until && event.target.closest?.("[data-mid]")?.dataset.mid===suppressed.mid) {
+          event.preventDefault();event.stopImmediatePropagation();
+        }
+      },true);
     }
 
     function renderMsgs() {
@@ -2692,7 +2925,7 @@
         .filter(m => m && m.id && m.id !== "_preview")
         .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
 
-      const sig = JSON.stringify(ms.map(m=>[m.id,m._status,m.text,m.deletedForAll, m.image?.length,m.audio?.length,m.audioDur,m.reactions]));
+      const sig = JSON.stringify(ms.map(m=>[m.id,m._status,m.text,m.deletedForAll, m.image?.length,m.audio?.length,m.audioDur,m.stickerId,m.reactions]));
       if (sig === st.lastMsgHtmlSig) return;
       st.lastMsgHtmlSig = sig;
 
@@ -2712,6 +2945,8 @@
           ? `<div class="text-[11px] bg-black/25 border-l-2 border-white/70 px-2 py-1 rounded mb-1 truncate">↩️ ${esc(m.replyTo.senderName)}: ${esc(m.replyTo.text)}</div>`
           : "";
         const rx = m.reactions ? Object.values(m.reactions).join("") : "";
+        const sticker = !m.audio && !m.image ? marketSticker(m.stickerId) : null;
+        const stickerHtml = sticker && sticker.text===m.text ? renderMarketSticker(sticker) : "";
 
         return `
           <div class="flex ${me ? "justify-end" : "justify-start"} ${rx ? "mb-3" : ""}">
@@ -2721,7 +2956,7 @@
               ${repHtml}
               ${imgHtml}
               ${audHtml}
-              ${m.text ? `<div data-msg-text class="whitespace-pre-line break-words">${esc(m.text)}</div>` : ""}
+              ${stickerHtml || (m.text ? `<div data-msg-text class="whitespace-pre-line break-words">${esc(m.text)}</div>` : "")}
               <div data-msg-time class="text-[10px] text-right opacity-75 mt-0.5">${agoShort(m.createdAt)} ${tick}</div>
               ${rx ? `<div class="absolute -bottom-2.5 ${me ? "left-2" : "right-2"} bg-slate-800 border border-slate-600 rounded-full px-1.5 text-xs">${rx}</div>` : ""}
             </div>
@@ -2792,6 +3027,7 @@
     }
     function handleWebAppBack() {
       if (reactionMenu) {closeReactionMenu(true);return;}
+      if (document.getElementById("fwdOv")?.id==="fwdOv") {closeForwardModal();syncAppBackEntry();return;}
       if (!st.me || (st.tab === "home" && !hasAppOverlay())) return;
       document.getElementById("ppwDrawer")?.remove();
       closeModal();
@@ -3255,6 +3491,7 @@
     }
 
     function render() {
+      pauseInlineReel();
       if (reactionMenu) closeReactionMenu();
       const el = document.getElementById("mainContent");
       if (!el || !st.me) return;
@@ -3483,8 +3720,8 @@
                   <div class="ppw-profile-face">
                     ${avatar(u, "w-16 h-16 text-2xl", true)}
                     ${isMe ? `
-                      <label class="ppw-profile-control ppw-profile-face-edit rounded-full bg-emerald-700 border-2 border-[#0f172a] text-white text-xs cursor-pointer" aria-label="Profile ပုံ ပြောင်းရန်">
-                        <span aria-hidden="true">📷</span>
+                      <label class="ppw-profile-control ppw-profile-face-edit cursor-pointer" aria-label="Profile ပုံ ပြောင်းရန်">
+                        <span aria-hidden="true" class="ppw-profile-face-edit-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 6 9.5 4h5L16 6h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3Z"/><circle cx="12" cy="13" r="3"/></svg></span>
                         <input type="file" aria-label="Profile ပုံ ပြောင်းရန်" accept="image/*" class="sr-only" onchange="uploadMyAvatar(this)" />
                       </label>` : ""}
                   </div>
@@ -3588,6 +3825,79 @@
       restartPresenceCheck();
     }
 
+    let playingInlineReel = null;
+    let reelObserver = null;
+    function isInlineReel(video) {
+      return video instanceof HTMLVideoElement && video.matches("video[data-inline-reel]") &&
+        !!video.closest("#mainContent");
+    }
+    function pauseInlineReel() {
+      const video = playingInlineReel;
+      playingInlineReel = null;
+      reelObserver?.disconnect();
+      if (video && !video.paused) video.pause();
+    }
+    function inlineReelFullscreen(video) {
+      const full = document.fullscreenElement || document.webkitFullscreenElement;
+      return video?.webkitDisplayingFullscreen === true || Boolean(full && (full === video || full.contains(video)));
+    }
+    function inlineReelCanPlay(video) {
+      if (!video?.isConnected || !isInlineReel(video) || document.hidden ||
+          (st.tab !== "home" && st.tab !== "profile") ||
+          document.getElementById("modalRoot")?.firstElementChild ||
+          document.getElementById("ppwDrawer") || document.getElementById("ppwDotsMenu") ||
+          document.getElementById("ppwShareSheet")) return false;
+      if (inlineReelFullscreen(video)) return true;
+      const rect = video.getBoundingClientRect();
+      const view = window.visualViewport;
+      const top = view?.offsetTop || 0, left = view?.offsetLeft || 0;
+      const bottom = top + (view?.height || window.innerHeight), right = left + (view?.width || window.innerWidth);
+      const header = document.querySelector("header.sticky");
+      const dock = document.querySelector(".market-dock");
+      const clearTop = Math.max(top,header?.getBoundingClientRect().bottom ?? top);
+      const clearBottom = Math.min(bottom, dock?.getBoundingClientRect().top ?? bottom);
+      const height = Math.max(0, Math.min(rect.bottom,clearBottom)-Math.max(rect.top,clearTop));
+      const width = Math.max(0, Math.min(rect.right,right)-Math.max(rect.left,left));
+      return rect.height > 0 && rect.width > 0 && height*width/(rect.height*rect.width) >= .15;
+    }
+    function checkInlineReel() {
+      if (playingInlineReel && !inlineReelCanPlay(playingInlineReel)) pauseInlineReel();
+    }
+    function bindInlineReelAudio() {
+      if (typeof IntersectionObserver !== "undefined") {
+        reelObserver = new IntersectionObserver(entries => {
+          if (entries.some(entry=>entry.target === playingInlineReel &&
+              (!entry.isIntersecting || entry.intersectionRatio < .15) &&
+              !inlineReelFullscreen(entry.target))) pauseInlineReel();
+        },{threshold:[0,.15]});
+      }
+      document.addEventListener("play",event=>{
+        const video = event.target;
+        if (!isInlineReel(video) || video.paused) return;
+        if (!inlineReelCanPlay(video)) { video.pause(); return; }
+        if (video !== playingInlineReel) {
+          pauseInlineReel();
+          playingInlineReel = video;
+          reelObserver?.observe(video);
+        }
+      },true);
+      const release = event => {
+        if (event.target === playingInlineReel && (event.target.paused || event.target.ended)) pauseInlineReel();
+      };
+      document.addEventListener("pause",release,true);
+      document.addEventListener("ended",release,true);
+      document.addEventListener("scroll",checkInlineReel,{capture:true,passive:true});
+      window.addEventListener("resize",checkInlineReel,{passive:true});
+      window.addEventListener("pagehide",pauseInlineReel);
+      document.addEventListener("visibilitychange",checkInlineReel);
+      document.addEventListener("freeze",pauseInlineReel);
+      document.addEventListener("fullscreenchange",checkInlineReel);
+      document.addEventListener("webkitendfullscreen",checkInlineReel,true);
+      if (typeof MutationObserver !== "undefined") {
+        new MutationObserver(checkInlineReel).observe(document.body,{childList:true,subtree:true});
+      }
+    }
+
     function restartPresenceCheck() {
       paintPresence();
       if (!document.hidden && navigator.onLine) {
@@ -3598,6 +3908,7 @@
     window.addEventListener("popstate",handleWebAppBack);
     bindAppBackEntry();
     bindPostReactionPicker();
+    bindInlineReelAudio();
     window.addEventListener("online",restartPresenceCheck);
     window.addEventListener("online",()=>{watchUnreadInbox();refreshUnreadDisplay();resumeActiveRoom();});
     document.addEventListener("visibilitychange",()=>{
