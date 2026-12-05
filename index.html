@@ -586,16 +586,38 @@
     }
 
     // MYDAY STORIES
+    const STORY_DAY = 86400000;
+    function restoreBlocked(uid) {
+      if (!st.me) return false;
+      const other = st.users[uid];
+      return Boolean(st.me.blocked?.[uid] || st.me.blockedBy?.[uid] || other?.blocked?.[st.me.id] || other?.blockedBy?.[st.me.id]);
+    }
+    function activeStory(s, now = Date.now()) {
+      return Boolean(s && s.id && s.authorId && !restoreBlocked(s.authorId) && Number(s.expiresAt || (Number(s.createdAt) + STORY_DAY)) > now);
+    }
+    function mergeStories(current, legacy, now = Date.now()) {
+      const records = new Map();
+      for (const source of [legacy, current]) {
+        for (const row of Object.values(source || {})) {
+          if (row && typeof row.id === "string") records.set(row.id, row);
+        }
+      }
+      return [...records.values()].filter(s => activeStory(s, now)).sort((a,b) => Number(b.createdAt) - Number(a.createdAt));
+    }
     function openMyDayComposer() {
       window._tmpStoryImg = "";
       document.getElementById("modalRoot").innerHTML = `
         <div onclick="closeModal()" class="fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-3">
           <div onclick="event.stopPropagation()" class="w-full max-w-md bg-[#0f172a] border border-slate-700 rounded-3xl p-4 space-y-3.5 animate-pop">
             <div class="flex justify-between items-center">
-              <h3 class="font-bold text-white">✨ MyDay တင်ရန် (၂၄ နာရီ)</h3>
+              <h3 class="font-bold text-white">✨ MyDay တင်ရန်</h3>
               <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-800 text-xs font-bold">✕</button>
             </div>
             <textarea id="storyTxt" rows="3" placeholder="MyDay စာသား ရေးပါ..." class="w-full bg-slate-900 border border-slate-700 rounded-2xl p-3 text-sm text-white"></textarea>
+            <label for="storyDuration" class="text-sm text-slate-200">ပြသမည့်အချိန်</label>
+            <select id="storyDuration" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-white">
+              <option value="24">၂၄ နာရီ (၁ ရက်)</option><option value="48">၄၈ နာရီ (၂ ရက်)</option>
+            </select>
             <div id="storyPrevBox" class="hidden relative">
               <img id="storyPrevImg" class="w-full max-h-56 object-cover rounded-2xl border border-slate-700" />
               <button type="button" onclick="document.getElementById('storyPrevBox').classList.add('hidden');window._tmpStoryImg=''" class="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/70 text-white text-xs">✕</button>
@@ -604,7 +626,7 @@
               🖼️ MyDay ဓာတ်ပုံရွေးရန်
               <input type="file" accept="image/*" class="hidden" onchange="handleStoryImg(this)" />
             </label>
-            <button type="button" onclick="submitStory()" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-bold text-sm">MyDay တင်မည်</button>
+            <button type="button" onclick="submitStory(this)" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-bold text-sm">MyDay တင်မည်</button>
           </div>
         </div>`;
     }
@@ -618,23 +640,33 @@
       document.getElementById("storyPrevBox").classList.remove("hidden");
     }
 
-    async function submitStory() {
-      const text = (document.getElementById("storyTxt").value || "").trim();
-      const image = window._tmpStoryImg || "";
+    async function submitStory(button) {
+      const field = document.getElementById("storyTxt");
+      if (!field || !st.me || button?.disabled) return;
+      const text = field.value.trim(), image = window._tmpStoryImg || "";
       if (!text && !image) return toast("စာသား (သို့) ဓာတ်ပုံ ထည့်ပါ");
-      const sid = "S-" + Date.now();
-      const sObj = { id: sid, authorId: st.me.id, text, image, createdAt: Date.now() };
-      st.stories.unshift(sObj);
-      closeModal();
-      render();
-      await fbPut(`stories/${sid}`, sObj).catch(() => {});
-      playSong("notif");
-      toast("✓ MyDay တင်ပြီးပါပြီ");
+      const hours = document.getElementById("storyDuration").value === "48" ? 48 : 24;
+      const now = Date.now(), sid = "S-" + now + "-" + Math.random().toString(36).slice(2,8);
+      const record = { id: sid, authorId: st.me.id, text, image, createdAt: now, durationHours: hours, expiresAt: now + hours * 3600000 };
+      if (button) button.disabled = true;
+      try {
+        const res = await fbPut(`stories/${sid}`, record);
+        if (!res.ok) throw Error("Story save failed");
+        st.stories = mergeStories([record, ...st.stories], []);
+        if (document.getElementById("storyTxt") === field) closeModal();
+        if (!st.chatUid && !st.activeGroupId) render();
+        playSong("notif");
+        toast("✓ MyDay တင်ပြီးပါပြီ");
+      } catch (e) {
+        toast("MyDay မတင်နိုင်သေးပါ။ ပြန်စမ်းပါ။");
+      } finally {
+        if (button) button.disabled = false;
+      }
     }
 
     function viewStory(idx) {
       const s = st.stories[idx];
-      if (!s) return;
+      if (!activeStory(s)) return toast("ဒီ MyDay သက်တမ်းကုန်သွားပါပြီ");
       const u = uInfo(s.authorId);
       document.getElementById("modalRoot").innerHTML = `
         <div onclick="closeModal()" class="fixed inset-0 z-50 bg-black flex flex-col justify-between p-4">
@@ -1872,7 +1904,9 @@
       });
     }
 
+    const profileTrail = [];
     function switchTab(t) {
+      profileTrail.length = 0;
       st.tab = t;
       st.viewProfileUid = null;
       updateDockHighlight();
@@ -1889,11 +1923,35 @@
 
     function openUserProfile(uid) {
       if (!uid || !st.me) return;
+      const current = st.viewProfileUid || st.me.id;
+      if (st.tab === "profile" && current === uid) return;
+      profileTrail.push({ tab: st.tab, uid: st.viewProfileUid });
+      if (profileTrail.length > 30) profileTrail.shift();
       st.viewProfileUid = uid;
       st.tab = "profile";
       updateDockHighlight();
       render();
       window.scrollTo(0, 0);
+    }
+
+    function backFromProfile() {
+      const prev = profileTrail.pop();
+      st.tab = prev?.tab || "home";
+      st.viewProfileUid = prev?.uid || null;
+      updateDockHighlight(); render(); window.scrollTo(0,0);
+    }
+    function renderProfileFriends(ids) {
+      const friends = [...new Set(Array.isArray(ids) ? ids : [])].filter(id => typeof id === "string" && /^[a-zA-Z0-9_-]{1,160}$/.test(id) && !restoreBlocked(id)).slice(0,6);
+      return `<section class="mx-3 p-3 rounded-2xl bg-[#0f172a] border border-slate-800" aria-label="Friends">
+        <h3 class="font-bold mb-3 text-sm">သူငယ်ချင်းများ</h3>
+        ${friends.length ? `<div class="grid grid-cols-3 gap-2.5">${friends.map(id => {
+          const u = uInfo(id), photo = getUserAvatar(u);
+          return `<button type="button" onclick="openUserProfile('${id}')" class="overflow-hidden rounded-xl bg-slate-900 border border-slate-800 text-left">
+            ${photo ? `<img src="${esc(photo)}" alt="" class="w-full aspect-square object-cover"/>` : `<span class="w-full aspect-square grid place-items-center bg-slate-800 text-white text-2xl">${esc(String(u.name || "U").slice(0,1))}</span>`}
+            <span class="block px-2 py-1.5 truncate text-xs text-white">${esc(u.name)}</span>
+          </button>`;
+        }).join("")}</div>` : '<p class="text-xs text-slate-400">မိတ်ဆွေစာရင်း မရှိသေးပါ</p>'}
+      </section>`;
     }
 
     function loadFastCache() {
@@ -1978,12 +2036,13 @@
       if (!st.me || !navigator.onLine) return;
       try {
         const version = feedVersion;
-        const [us, ps, ns, sts, reqs] = await Promise.all([
+        const [us, ps, ns, sts, reqs, legacyStories] = await Promise.all([
           fbGet("users").catch(() => null),
           feedStream?.readyState === 1 && feedVersion ? null : fbGet("posts").catch(() => null),
           fbGet(`notifications/${st.me.id}`).catch(() => null),
-          fbGet("stories").catch(() => null),
-          fbGet(`friendRequests/${st.me.id}`).catch(() => null)
+          fbGet("stories").catch(() => undefined),
+          fbGet(`friendRequests/${st.me.id}`).catch(() => null),
+          fbGet("myday.json?orderBy=%22%24key%22&limitToLast=50").catch(() => undefined)
         ]);
 
         if (us && typeof us === "object") {
@@ -1996,9 +2055,8 @@
         if (ns && typeof ns === "object") {
           st.notifs = Object.values(ns).filter(Boolean).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
         }
-        if (sts && typeof sts === "object") {
-          const dayAgo = Date.now() - 86400000;
-          st.stories = Object.values(sts).filter(s => s && s.id && (Number(s.createdAt) || 0) > dayAgo).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        if (sts || legacyStories) {
+          st.stories = mergeStories(sts || st.stories, legacyStories || st.stories);
         }
         st.inReqs = (reqs && typeof reqs === "object") ? reqs : {};
 
@@ -2129,14 +2187,43 @@
     async function uploadMyCover(inp) {
       const f = inp.files && inp.files[0];
       if (!f || !st.me) return;
-      const dataUrl = await compressImage(f, 1080, 0.8);
-      st.me.cover = dataUrl;
-      st.me.coverPhoto = dataUrl;
-      if (st.users[st.me.id]) { st.users[st.me.id].cover = dataUrl; st.users[st.me.id].coverPhoto = dataUrl; }
-      saveMe();
-      render();
-      await fbPatch(`users/${st.me.id}`, { cover: dataUrl, coverPhoto: dataUrl }).catch(() => {});
-      toast("✓ Cover ပုံ ပြောင်းပြီးပါပြီ");
+      const uid = st.me.id;
+      try {
+        const source = await compressImage(f, 1400, .88);
+        if (!source || !st.me || st.me.id !== uid) return;
+        const root = document.getElementById("modalRoot");
+        root.innerHTML = `<div class="fixed inset-0 z-50 bg-black/85 grid place-items-center p-4">
+          <div class="w-full max-w-md rounded-3xl bg-[#0f172a] border border-slate-700 p-4 space-y-3">
+            <h3 class="font-bold">Cover ပုံ ချိန်ညှိရန်</h3>
+            <img id="coverCropPrev" class="w-full aspect-[5/2] object-cover rounded-xl bg-slate-800" alt="Cover preview"/>
+            <label class="block text-xs" for="coverCropSlider">အပေါ် / အောက်</label>
+            <input type="range" id="coverCropSlider" min="0" max="100" value="50" class="w-full"/>
+            <div class="flex gap-2 justify-end"><button type="button" onclick="closeModal()" class="px-3 py-2">မသိမ်းတော့ပါ</button><button id="coverCropSaveBtn" type="button" class="rounded-xl px-3 py-2 bg-emerald-600">သိမ်းမည်</button></div>
+          </div></div>`;
+        const preview = document.getElementById("coverCropPrev"), slider = document.getElementById("coverCropSlider"), btn = document.getElementById("coverCropSaveBtn");
+        preview.src = source;
+        slider.oninput = () => { preview.style.objectPosition = `50% ${slider.value}%`; };
+        btn.onclick = async () => {
+          if (!preview.naturalWidth || !st.me || st.me.id !== uid) return;
+          btn.disabled = true;
+          try {
+            const sw = preview.naturalWidth, sh = preview.naturalHeight, r = 2.5;
+            const w = Math.min(sw, sh*r), h = Math.min(sh, sw/r);
+            const canvas = document.createElement("canvas"); canvas.width = 900; canvas.height = 360;
+            canvas.getContext("2d").drawImage(preview,(sw-w)/2,(sh-h)*Number(slider.value)/100,w,h,0,0,900,360);
+            const dataUrl = canvas.toDataURL("image/jpeg",.8);
+            const res = await fbPatch(`users/${uid}`,{cover:dataUrl,coverPhoto:dataUrl});
+            if (!res.ok) throw Error("Cover save failed");
+            if (!st.me || st.me.id !== uid) return;
+            Object.assign(st.me,{cover:dataUrl,coverPhoto:dataUrl});
+            if (st.users[uid]) Object.assign(st.users[uid],{cover:dataUrl,coverPhoto:dataUrl});
+            saveMe(); if (document.getElementById("coverCropSaveBtn") === btn) closeModal();
+            if (!st.chatUid && !st.activeGroupId) render();
+            toast("✓ Cover ပုံ သိမ်းပြီးပါပြီ");
+          } catch(e) { toast("Cover ပုံ မသိမ်းနိုင်သေးပါ။ ပြန်စမ်းပါ။"); }
+          finally { btn.disabled = false; }
+        };
+      } catch(e) { toast("ဒီ Cover ပုံကို ဖွင့်လို့မရပါ"); }
     }
 
     function openEditProfileModal() {
@@ -2195,23 +2282,21 @@
         el.innerHTML = `
           <div class="space-y-2.5 pb-4">
             <!-- MYDAY BAR -->
-            <div class="bg-[#111827] border-b border-slate-800/90 px-3.5 py-3 flex gap-3 overflow-x-auto no-scrollbar" aria-label="MyDay">
-              <button type="button" onclick="openMyDayComposer()" class="w-[4.8rem] shrink-0 flex flex-col items-center gap-1.5">
-                <span class="w-[3.9rem] h-[3.9rem] rounded-full border-2 border-dashed border-emerald-500 flex items-center justify-center bg-emerald-500/10 text-emerald-300 text-2xl font-bold">+</span>
-                <span class="text-xs font-semibold text-emerald-300">MyDay</span>
+            <div class="bg-[#0f172a] border-b border-slate-800 px-3 py-3 flex items-stretch gap-2.5 overflow-x-auto no-scrollbar" aria-label="MyDay">
+              <button type="button" onclick="openMyDayComposer()" class="w-24 h-36 shrink-0 rounded-2xl bg-gradient-to-b from-slate-800 to-slate-900 border border-emerald-500/40 flex flex-col items-center justify-between p-2.5">
+                <span aria-hidden="true" class="w-11 h-11 mt-4 rounded-full border-2 border-dashed border-emerald-400 grid place-items-center bg-emerald-500/20 text-emerald-300 text-2xl">+</span>
+                <span class="text-xs font-bold text-emerald-300">MyDay တင်</span>
               </button>
               ${st.stories.map((story, idx) => {
+                if (!activeStory(story)) return "";
                 const person = uInfo(story.authorId);
-                const photo = getUserAvatar(person) || story.image;
-                const views = story.viewers && typeof story.viewers === "object" ? Object.keys(story.viewers).length : 0;
-                return `
-                  <button type="button" onclick="viewStory(${idx})" class="w-[4.8rem] shrink-0 flex flex-col items-center gap-1.5">
-                    <span class="relative w-[3.9rem] h-[3.9rem] rounded-full bg-gradient-to-br from-emerald-400 via-cyan-400 to-amber-300 p-[3px] block">
-                      ${photo ? `<img src="${esc(photo)}" alt="" class="w-full h-full rounded-full object-cover border-2 border-slate-800" />` : `<span class="w-full h-full rounded-full bg-slate-800 text-lg font-bold flex items-center justify-center">${esc((person.name || "U").charAt(0))}</span>`}
-                      ${views > 0 ? `<span class="absolute top-0 right-0 bg-slate-950/85 text-teal-100 text-[10px] px-1.5 rounded-full">👁 ${views}</span>` : ""}
-                    </span>
-                    <span class="max-w-full text-xs text-slate-100 truncate">${esc(person.name)}</span>
-                  </button>`;
+                const views = Object.keys(story.viewers || {}).length;
+                return `<button type="button" onclick="viewStory(${idx})" class="relative w-24 h-36 shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-800 to-slate-900 border border-slate-700 text-left p-2 flex flex-col justify-between">
+                  ${story.image ? `<img src="${esc(story.image)}" alt="" class="absolute inset-0 h-full w-full object-cover"/>` : ""}
+                  <span class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/30"></span>
+                  <span class="relative flex justify-between items-center">${avatar(person,"w-8 h-8 text-xs")}${views ? `<span class="bg-black/70 text-[10px] text-emerald-200 rounded px-1">👁 ${views}</span>` : ""}</span>
+                  <span class="relative text-xs text-white font-bold truncate">${esc(person.name)}</span>
+                </button>`;
               }).join("")}
             </div>
 
@@ -2418,7 +2503,8 @@
             <div class="bg-[#0f172a] border-b border-slate-800 overflow-hidden">
               <!-- COVER PHOTO BANNER -->
               <div class="relative h-36 bg-gradient-to-r from-emerald-950 via-slate-900 to-sky-950">
-                ${coverImg ? `<img onclick="openImageViewer(this.src)" src="${coverImg}" class="w-full h-full object-cover cursor-zoom-in" />` : ""}
+                ${coverImg ? `<img onclick="openImageViewer(this.src)" src="${esc(coverImg)}" class="w-full h-full object-cover cursor-zoom-in" />` : ""}
+                ${profileTrail.length ? '<button type="button" onclick="backFromProfile()" class="absolute z-10 top-2.5 left-2.5 rounded-full bg-black/75 px-3 py-1.5 text-xs text-white">← နောက်သို့</button>' : ''}
                 ${isMe ? `
                   <label class="absolute bottom-2.5 right-2.5 px-3 py-1.5 rounded-full bg-black/65 border border-white/15 text-white text-[11px] font-bold cursor-pointer">
                     📷 Cover ပြောင်းရန်
@@ -2463,6 +2549,7 @@
               </div>
             </div>
 
+            ${renderProfileFriends(u.friends)}
             <div class="space-y-2.5">
               ${userPosts.length ? userPosts.map(renderPostCard).join("") : `<div class="mx-3 p-8 rounded-2xl bg-[#0f172a] border border-slate-800 text-center text-xs text-slate-400">ပို့စ် မတင်ရသေးပါ</div>`}
             </div>
