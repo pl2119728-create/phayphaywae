@@ -46,6 +46,39 @@
     #msgInp {min-width:0; min-height:44px; padding-inline:11px; font-size:1rem;}
     #msgBox [data-msg-text] {font-size:1.0625rem; line-height:1.7; overflow-wrap:anywhere;}
     [data-chat-close] {min-width:44px; min-height:44px;}
+    .ppw-profile-header { background:#0f172a; border-bottom:1px solid #253348; overflow:hidden; }
+    .ppw-profile-cover { position:relative; height:104px; background:linear-gradient(110deg,#07372e,#142139,#07324b); }
+    .ppw-profile-cover-view { position:absolute; inset:0; width:100%; height:100%; margin:0; }
+    .ppw-profile-cover-view img { width:100%; height:100%; object-fit:cover; display:block; }
+    .ppw-profile-cover-tools { position:absolute; inset:0; pointer-events:none; }
+    .ppw-profile-cover-tools > * { pointer-events:auto; }
+    .ppw-profile-control { min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
+    .ppw-profile-summary { padding:8px 14px 10px; }
+    .ppw-profile-identity { display:grid; grid-template-columns:64px minmax(0,1fr); gap:11px; align-items:center; }
+    .ppw-profile-face { position:relative; align-self:center; }
+    .ppw-profile-face-edit { position:absolute; right:-5px; bottom:-4px; width:38px; min-height:38px; }
+    .ppw-profile-details { min-width:0; }
+    .ppw-profile-name { font-size:clamp(16px,4.2vw,21px); line-height:1.35; overflow-wrap:anywhere; }
+    .ppw-profile-meta { display:flex; align-items:center; column-gap:9px; flex-wrap:wrap; min-height:32px; }
+    .ppw-profile-bio { margin-top:5px; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .ppw-profile-counts { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:3px; min-height:27px; }
+    .ppw-profile-counts b { color:#e6edf7; font-variant-numeric:tabular-nums; }
+    .ppw-profile-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding-top:6px; border-top:1px solid #253348; }
+    .ppw-profile-header :is(button,a):focus-visible,.ppw-profile-header label:focus-within { outline:2px solid #6ee7b7; outline-offset:2px; }
+    @media (min-width:460px) { .ppw-profile-cover { height:120px; } }
+    .voice-note {width:218px;max-width:100%;color:#a7f3d0;}
+    .voice-note[data-outgoing="false"] {color:#7dd3fc;}
+    .voice-row {display:flex;align-items:center;gap:7px;min-width:0;}
+    .voice-play {display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:50%;border:1px solid currentColor;background:#0003;font-size:13px;touch-action:manipulation;}
+    .voice-play:focus-visible {outline:2px solid currentColor;outline-offset:2px;}
+    .voice-wave {--voice-played:0%;position:relative;flex:1;min-width:24px;height:24px;}
+    .voice-wave-bars {position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;gap:1px;overflow:hidden;}
+    .voice-wave-bars > i {display:block;flex:0 1 2px;min-width:1px;border-radius:4px;background:currentColor;}
+    .voice-wave-bars.voice-muted {opacity:.34;}
+    .voice-wave-bars.voice-filled {clip-path:inset(0 calc(100% - var(--voice-played)) 0 0);}
+    .voice-time {color:#f1f5f9;font-size:.68rem;font-variant-numeric:tabular-nums;white-space:nowrap;}
+    .voice-error {color:#fecaca;font-size:.7rem;line-height:1.45;overflow-wrap:anywhere;}
+    .voice-error:empty {display:none;}
   </style>
 </head>
 <body class="min-h-screen pb-24 select-none">
@@ -183,7 +216,7 @@
 
     let _roomES = null, _activeStreamRid = "";
     let voiceCapture = null, chatDelivery = null;
-    let _playingAudio = null, _playingMid = null, _actx = null;
+    let voicePlayer = null, _actx = null;
 
     function safeLS(k, val) {
       try { localStorage.setItem(k, JSON.stringify(val)); } catch (e) {}
@@ -1948,7 +1981,7 @@
       st.chatUid = null;
       st.activeGroupId = null;
       st.replyTarget = null;
-      if (_playingAudio) { try { _playingAudio.pause(); } catch (e) {} _playingAudio = null; _playingMid = null; }
+      closeVoicePlayer();
     }
 
     function startRoomStream(rid) {
@@ -2335,47 +2368,191 @@
       }
     }
 
-    function voicePlaybackURL(raw) {
-      if (typeof raw!=="string" || !raw.startsWith("data:")) return raw;
-      const split=raw.indexOf(",");
-      if(split<0 || !raw.slice(0,split).endsWith(";base64"))return raw;
-      try {
-        const prefix=atob(raw.slice(split+1,split+25));
-        let type="";
-        if (prefix.startsWith("OggS")) type="audio/ogg";
-        else if (prefix.slice(0,4)==="RIFF" && prefix.slice(8,12)==="WAVE") type="audio/wav";
-        else if (prefix.slice(4,8)==="ftyp") type="audio/mp4";
-        else if (prefix.charCodeAt(0)===26 && prefix.charCodeAt(1)===69 && prefix.charCodeAt(2)===223 && prefix.charCodeAt(3)===163) type="audio/webm";
-        return type ? "data:"+type+";base64,"+raw.slice(split+1) : raw;
-      } catch(e) {return raw;}
+    function voiceContainer(bytes) {
+      const text=(a,b)=>String.fromCharCode(...bytes.subarray(a,b));
+      if (text(0,4)==="OggS") return "audio/ogg";
+      if ((text(0,4)==="RIFF" || text(0,4)==="RF64") && text(8,12)==="WAVE") return "audio/wav";
+      if (text(4,8)==="ftyp") return /^3g/.test(text(8,12)) ? "audio/3gpp" : "audio/mp4";
+      if (bytes[0]===26 && bytes[1]===69 && bytes[2]===223 && bytes[3]===163) return "audio/webm";
+      if (text(0,3)==="ID3" || (bytes[0]===255 && (bytes[1]&224)===224 && (bytes[1]&6)!==0)) return "audio/mpeg";
+      if (text(0,4)==="fLaC") return "audio/flac";
+      if (text(0,5)==="#!AMR" && bytes[5]===10) return "audio/amr";
+      return "";
     }
-
+    function voiceDataParts(raw) {
+      if (typeof raw!=="string") return null;
+      const comma=raw.indexOf(",");
+      if(comma<0 || !/^data:[^,]*;base64,/i.test(raw.slice(0,comma+1)))return null;
+      const payload=raw.slice(comma+1).replace(/\s/g,"");
+      if (!payload) return null;
+      const prefix=Uint8Array.from(atob(payload.slice(0,24)),c=>c.charCodeAt(0));
+      const claimed=raw.slice(5,comma).split(";")[0].toLowerCase();
+      const aliases={"audio/x-wav":"audio/wav","audio/wave":"audio/wav","audio/x-m4a":"audio/mp4","video/mp4":"audio/mp4","video/webm":"audio/webm","application/ogg":"audio/ogg"};
+      const type=voiceContainer(prefix) || aliases[claimed] || (/^audio\/[\w.+-]+$/.test(claimed)?claimed:"application/octet-stream");
+      return {payload,type};
+    }
+    function voicePlaybackURL(raw) {
+      try {
+        const parts=voiceDataParts(raw);
+        if(parts) return "data:"+parts.type+";base64,"+parts.payload;
+        if(typeof raw==="string" && /^https:\/\//i.test(raw))return raw;
+      } catch(e) {}
+      return "";
+    }
+    function prepareVoiceSource(raw,direct=false) {
+      const original=voicePlaybackURL(raw);
+      if(!original) throw new Error("voice unreadable");
+      if(direct || !original.startsWith("data:") || typeof URL.createObjectURL!=="function") return {url:original,bytes:null,release:()=>{}};
+      const parts=voiceDataParts(original);
+      const payload=parts.payload;
+      const max=Math.floor(payload.length*3/4);
+      const bytes=new Uint8Array(max);
+      let length=0;
+      for(let p=0;p<payload.length;p+=65536){
+        const chunk=atob(payload.slice(p,p+65536));
+        for(let i=0;i<chunk.length;i++) bytes[length++]=chunk.charCodeAt(i);
+      }
+      if(!length)throw new Error("empty voice");
+      const data=bytes.subarray(0,length);
+      let url;
+      try {url=URL.createObjectURL(new Blob([data],{type:parts.type}));}
+      catch(e) {return {url:original,bytes:null,release:()=>{}};}
+      return {url,bytes:data,release:()=>URL.revokeObjectURL(url)};
+    }
+    function voiceSeconds(value) {
+      return Number.isFinite(value) && value>0 ? value : 0;
+    }
+    function voiceWaveBars(values, muted) {
+      return `<span aria-hidden="true" class="voice-wave-bars ${muted?"voice-muted":"voice-filled"}">${values.map(v=>`<i style="height:${Math.max(2,Math.min(24,v))}px"></i>`).join("")}</span>`;
+    }
+    function renderVoice(m, me) {
+      const bars=WAVE_H.map(v=>Math.round(v*.22));
+      const id=esc(m.id);
+      return `<div class="voice-note" id="voice-note-${id}" data-outgoing="${me}" onclick="event.stopPropagation()">
+        <div class="voice-row">
+          <button type="button" class="voice-play" id="aud-btn-${id}" data-voice-id="${id}" aria-label="အသံဖွင့်ရန်" aria-pressed="false" onclick="event.stopPropagation();toggleVoicePlay(this.dataset.voiceId,activeRidNow())">▶</button>
+          <span class="voice-wave" role="progressbar" aria-label="အသံဖွင့်ထားသည့်အပိုင်း" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">${voiceWaveBars(bars,true)}${voiceWaveBars(bars,false)}</span>
+          <span class="voice-time">${fmtS(voiceSeconds(Number(m.audioDur)))}</span>
+        </div>
+        <p role="status" class="voice-error"></p>
+      </div>`;
+    }
+    function paintVoicePlayer(player=voicePlayer) {
+      if (!player || activeRidNow()!==player.rid) return;
+      const row=document.getElementById("voice-note-"+player.mid);
+      if (!row) return;
+      const audio=player.audio, current=voiceSeconds(audio?.currentTime);
+      const duration=voiceSeconds(audio?.duration) || voiceSeconds(player.decodedDuration) || player.savedDuration;
+      const percent=audio?.ended ? 100 : duration?Math.min(100,100*current/duration):0;
+      const playing=Boolean(player.started && audio && !audio.paused && !audio.ended);
+      const playIcon=player.loading?"…":playing?"⏸":"▶";
+      const btn=row.querySelector("button"), wave=row.querySelector(".voice-wave"), time=row.querySelector(".voice-time"), error=row.querySelector(".voice-error");
+      if(!btn || !wave || !time || !error) return;
+      if(btn.textContent!==playIcon)btn.textContent=playIcon;
+      btn.setAttribute("aria-label",playing?"အသံခေတ္တရပ်ရန်":"အသံဖွင့်ရန်");
+      btn.setAttribute("aria-pressed",String(playing));
+      wave.style.setProperty("--voice-played",percent.toFixed(2)+"%");
+      wave.setAttribute("aria-valuenow",String(Math.floor(percent)));
+      const readout=playing || current>0 ? fmtS(Math.floor(current))+(duration?" / "+fmtS(Math.ceil(duration)):""):fmtS(Math.ceil(duration));
+      if(time.textContent!==readout)time.textContent=readout;
+      if(error.textContent!==player.error)error.textContent=player.error;
+      if(player.bars && wave.dataset.decoded!=="yes") {
+        wave.dataset.decoded="yes";
+        wave.innerHTML=voiceWaveBars(player.bars,true)+voiceWaveBars(player.bars,false);
+      }
+    }
+    function voiceDrawing(player) {
+      if (voicePlayer!==player) return;
+      paintVoicePlayer(player);
+      if(player.started && !player.audio.paused && !player.audio.ended && typeof requestAnimationFrame==="function")
+        player.frame=requestAnimationFrame(()=>voiceDrawing(player));
+    }
+    function voiceEnvelope(player, bytes) {
+      if (!bytes || bytes.byteLength>8*1024*1024 || typeof setTimeout!=="function") return;
+      setTimeout(async()=>{
+        if(voicePlayer!==player)return;
+        try{
+          const Ctor=window.AudioContext || window.webkitAudioContext;
+          if(!Ctor)return;
+          const context=_actx || (_actx=new Ctor());
+          const decoded=await context.decodeAudioData(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
+          if(voicePlayer!==player)return;
+          player.decodedDuration=decoded.duration;
+          const samples=decoded.getChannelData(0), count=WAVE_H.length;
+          const envelope=Array.from({length:count},(_,i)=>{
+            const from=Math.floor(i*samples.length/count), to=Math.floor((i+1)*samples.length/count), stride=Math.max(1,Math.floor((to-from)/250));
+            let sum=0,n=0;
+            for(let k=from;k<to;k+=stride) {sum+=samples[k]*samples[k];n++;}
+            return n?Math.sqrt(sum/n):0;
+          });
+          const peak=Math.max(...envelope);
+          if(peak>0)player.bars=envelope.map(v=>Math.round(3+Math.pow(v/peak,.65)*19));
+          paintVoicePlayer(player);
+        } catch(e) { /* Browser decoding is optional; actual media playback and progress do not depend on it. */ }
+      },40);
+    }
+    function closeVoicePlayer() {
+      const player=voicePlayer; voicePlayer=null;
+      if(!player)return;
+      if(player.frame && typeof cancelAnimationFrame==="function")cancelAnimationFrame(player.frame);
+      if(player.audio){try{player.audio.pause();player.audio.removeAttribute("src");player.audio.load();}catch(e){}}
+      player.source?.release();
+      const row=document.getElementById("voice-note-"+player.mid);
+      if(row){
+        const btn=row.querySelector("button"), wave=row.querySelector(".voice-wave"), time=row.querySelector(".voice-time"), error=row.querySelector(".voice-error");
+        if(btn){btn.textContent="▶";btn.setAttribute("aria-label","အသံဖွင့်ရန်");btn.setAttribute("aria-pressed","false");}
+        if(wave){wave.style.setProperty("--voice-played","0%");wave.setAttribute("aria-valuenow","0");}
+        if(time)time.textContent=fmtS(Math.ceil(player.savedDuration));
+        if(error)error.textContent="";
+      }
+    }
+    function voicePlaybackError(player,error) {
+      if(voicePlayer!==player)return;
+      player.loading=false;player.started=false;player.failed=true;
+      player.error=error?.name==="NotAllowedError"
+        ?"အသံဖွင့်ဖို့ ▶ ကို ထပ်နှိပ်ပါ။"
+        :"ဒီအသံဖိုင်ကို ဖွင့်လို့ မရသေးပါ။ ▶ ကို တစ်ချက် ထပ်နှိပ်ကြည့်ပါ။";
+      paintVoicePlayer(player);
+    }
     function toggleVoicePlay(mid, rid) {
-      const m = st.chats[rid] && st.chats[rid][mid];
-      if (!m || !m.audio) return;
-      const button=()=>document.getElementById("aud-btn-"+mid);
-      if (_playingMid===mid && _playingAudio && !_playingAudio.paused) {
-        _playingAudio.pause();
-        if(button())button().textContent="▶";
-        return;
+      const m=st.chats[rid]?.[mid];
+      if(!m?.audio || rid!==activeRidNow())return;
+      let player=voicePlayer;
+      if(player?.mid===mid && player.rid===rid && player.audio && !player.failed){
+        if (player.started && !player.audio.paused && !player.audio.ended) {player.audio.pause();return;}
+        if(player.loading)return;
+      } else {
+        const direct=Boolean(player?.mid===mid && player.rid===rid && player.failed);
+        closeVoicePlayer();
+        player={mid,rid,audio:null,source:null,frame:0,error:"",loading:false,started:false,failed:false,savedDuration:voiceSeconds(Number(m.audioDur)),decodedDuration:0,bars:null};
+        voicePlayer=player;
+        try{
+          player.source=prepareVoiceSource(m.audio,direct);
+          const audio=new Audio(player.source.url);
+          player.audio=audio;
+          audio.preload="metadata";
+          const update=()=>{if(voicePlayer===player)paintVoicePlayer(player);};
+          for(const ev of ["timeupdate","durationchange","loadedmetadata"])audio.addEventListener(ev,update);
+          audio.addEventListener("playing",()=>{
+            if(voicePlayer!==player)return;
+            player.loading=false;player.started=true;player.error="";
+            if(player.frame && typeof cancelAnimationFrame==="function")cancelAnimationFrame(player.frame);
+            voiceDrawing(player);
+          });
+          for(const ev of ["pause","ended"])audio.addEventListener(ev,()=>{player.loading=false;update();});
+          audio.addEventListener("error",()=>voicePlaybackError(player,audio.error));
+        }catch(e){voicePlaybackError(player,e);return;}
       }
-      let aud=_playingMid===mid ? _playingAudio : null;
-      if (!aud) {
-        if (_playingAudio) {
-          _playingAudio.pause();
-          const old=document.getElementById("aud-btn-"+_playingMid);if(old)old.textContent="▶";
-        }
-        aud=new Audio(voicePlaybackURL(m.audio));
-        _playingAudio=aud;
-        _playingMid=mid;
-        aud.onended=()=>{if(_playingAudio===aud){if(button())button().textContent="▶";_playingMid=null;_playingAudio=null;}};
-      }
-      if(button())button().textContent="⏳";
-      aud.play().then(()=>{
-        if(_playingAudio===aud && !aud.paused && button())button().textContent="⏸";
-      }).catch(()=>{
-        if(_playingAudio===aud){if(button())button().textContent="▶";toast("ဒီအသံမက်ဆေ့ချ်ကို ဖွင့်လို့မရသေးပါ");}
-      });
+      const audio=player.audio;
+      if (audio.ended) {try {audio.currentTime=0;}catch(e){}}
+      player.loading=true;player.error="";
+      paintVoicePlayer(player);
+      try {
+        // Keep play() on the button's original user gesture for Android WebView/Safari.
+        const started=audio.play();
+        if(started && typeof started.then==="function")started.catch(e=>voicePlaybackError(player,e));
+        if(!player.decoding){player.decoding=true;voiceEnvelope(player,player.source.bytes);}
+      } catch(e) {voicePlaybackError(player,e);}
     }
 
     function activeRidNow() {
@@ -2527,9 +2704,7 @@
         const me = m.senderId === st.me.id;
         const sender = uInfo(m.senderId);
         const tick = me ? (m._status === "sending" ? "⏳" : (m._status === "failed" ? "⚠️" : "✓")) : "";
-        const audHtml = m.audio
-          ? `<div onclick="event.stopPropagation();toggleVoicePlay('${m.id}','${rid}')" class="flex items-center gap-2 min-w-[190px] py-0.5"><button id="aud-btn-${m.id}" type="button" class="w-8 h-8 rounded-full bg-black/25 flex items-center justify-center text-xs">${_playingMid === m.id && !_playingAudio?.paused ? "⏸" : "▶"}</button><div class="flex-1 flex items-center justify-between gap-[2px] h-6">${WAVE_H.map(h => `<span class="w-[2.5px] rounded-full bg-white/85" style="height:${Math.round(h * 0.22)}px"></span>`).join("")}</div><span class="text-xs font-mono font-bold">${fmtS(m.audioDur || 1)}</span></div>`
-          : "";
+        const audHtml = m.audio ? renderVoice(m, me) : "";
         const imgHtml = m.image
           ? `<img onclick="event.stopPropagation();openImageViewer(this.src)" src="${m.image}" class="max-w-[230px] max-h-60 rounded-xl object-cover mb-1 cursor-zoom-in" />`
           : "";
@@ -2553,6 +2728,8 @@
           </div>`;
       }).join("") : `<div class="text-center text-xs text-slate-500 py-12">စတင် စကားပြောနိုင်ပါပြီ 👋</div>`;
 
+      if (voicePlayer?.rid===rid && !st.chats[rid]?.[voicePlayer.mid]?.audio) closeVoicePlayer();
+      else paintVoicePlayer();
       box.scrollTop = nearEnd ? box.scrollHeight : oldTop;
     }
 
@@ -2665,6 +2842,14 @@
       st.tab = prev?.tab || "home";
       st.viewProfileUid = prev?.uid || null;
       updateDockHighlight(); render(); window.scrollTo(0,0);
+    }
+    async function copyProfileId(uid) {
+      try {
+        await navigator.clipboard.writeText(uid);
+        toast("User ID ကူးပြီးပါပြီ");
+      } catch (e) {
+        toast("User ID မကူးနိုင်သေးပါ");
+      }
     }
     function renderProfileFriends(ids) {
       const friends = [...new Set(Array.isArray(ids) ? ids : [])].filter(id => typeof id === "string" && /^[a-zA-Z0-9_-]{1,160}$/.test(id) && !restoreBlocked(id)).slice(0,6);
@@ -3280,56 +3465,60 @@
 
         el.innerHTML = `
           <div class="space-y-3 pb-4">
-            <div class="bg-[#0f172a] border-b border-slate-800 overflow-hidden">
-              <!-- COVER PHOTO BANNER -->
-              <div class="relative h-36 bg-gradient-to-r from-emerald-950 via-slate-900 to-sky-950">
-                ${coverImg ? `<img onclick="openImageViewer(this.src)" src="${esc(coverImg)}" class="w-full h-full object-cover cursor-zoom-in" />` : ""}
-                ${profileTrail.length ? '<button type="button" onclick="backFromProfile()" class="absolute z-10 top-2.5 left-2.5 rounded-full bg-black/75 px-3 py-1.5 text-xs text-white">← နောက်သို့</button>' : ''}
-                ${isMe ? `
-                  <label class="absolute bottom-2.5 right-2.5 px-3 py-1.5 rounded-full bg-black/65 border border-white/15 text-white text-[11px] font-bold cursor-pointer">
-                    📷 Cover ပြောင်းရန်
-                    <input type="file" accept="image/*" class="hidden" onchange="uploadMyCover(this)" />
-                  </label>` : ""}
-              </div>
-
-              <!-- AVATAR & USER INFO -->
-              <div class="px-5 pb-5 text-center space-y-2.5 -mt-12 relative">
-                <div class="relative inline-block">
-                  <div class="ring-4 ring-[#0f172a] rounded-full">${avatar(u, "w-24 h-24 text-3xl", true)}</div>
+            <section class="ppw-profile-header">
+              <div class="ppw-profile-cover">
+                ${coverImg ? `<button type="button" onclick="openImageViewer(this.firstElementChild.src)" aria-label="Cover ပုံ အပြည့်ကြည့်ရန်" class="ppw-profile-cover-view cursor-zoom-in"><img src="${esc(coverImg)}" alt="" /></button>` : ""}
+                <div class="ppw-profile-cover-tools">
+                  ${profileTrail.length ? '<button type="button" onclick="backFromProfile()" class="ppw-profile-control absolute left-2 top-2 rounded-full bg-black/75 px-3 text-xs font-bold text-white">← နောက်သို့</button>' : ''}
                   ${isMe ? `
-                    <label class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-emerald-600 border-2 border-[#0f172a] text-white flex items-center justify-center text-xs cursor-pointer">
-                      📷
-                      <input type="file" accept="image/*" class="hidden" onchange="uploadMyAvatar(this)" />
+                    <label class="ppw-profile-control absolute bottom-1 right-2 px-3 rounded-full bg-black/80 border border-white/15 text-white text-xs font-bold cursor-pointer">
+                      📷 Cover ပြောင်းရန်
+                      <input type="file" accept="image/*" class="sr-only" onchange="uploadMyCover(this)" />
                     </label>` : ""}
                 </div>
+              </div>
 
-                <div>
-                  <h2 class="text-lg font-extrabold text-white flex items-center justify-center gap-1">${esc(u.name)} ${blueBadge(u)}</h2>
-                  <div onclick="if(navigator.clipboard)navigator.clipboard.writeText('${esc(uid)}');toast('User ID ကူးပြီးပါပြီ')" class="text-xs text-slate-400 font-mono mt-0.5 cursor-pointer">${esc(uid)} 📋</div>
-                  ${u.bio ? `<p class="text-xs text-slate-300 mt-2 max-w-xs mx-auto">${esc(u.bio)}</p>` : ""}
-                  ${presenceLabel(uid)}
-                  ${telegram ? `<a href="${esc(telegram.href)}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-sky-500/15 border border-sky-500/40 text-sky-300 text-sm font-bold">✈️ Telegram: ${esc(telegram.label)}</a>` : ""}
+              <div class="ppw-profile-summary">
+                <div class="ppw-profile-identity">
+                  <div class="ppw-profile-face">
+                    ${avatar(u, "w-16 h-16 text-2xl", true)}
+                    ${isMe ? `
+                      <label class="ppw-profile-control ppw-profile-face-edit rounded-full bg-emerald-700 border-2 border-[#0f172a] text-white text-xs cursor-pointer" aria-label="Profile ပုံ ပြောင်းရန်">
+                        <span aria-hidden="true">📷</span>
+                        <input type="file" aria-label="Profile ပုံ ပြောင်းရန်" accept="image/*" class="sr-only" onchange="uploadMyAvatar(this)" />
+                      </label>` : ""}
+                  </div>
+
+                  <div class="ppw-profile-details">
+                    <h2 class="ppw-profile-name font-extrabold text-white flex flex-wrap items-center gap-x-1.5">${esc(u.name)} ${blueBadge(u)}</h2>
+                    <div class="ppw-profile-meta">
+                      <button type="button" data-copy-profile-id="${esc(uid)}" onclick="copyProfileId(this.dataset.copyProfileId)" aria-label="User ID ကူးရန်: ${esc(uid)}" class="min-h-8 text-left text-xs text-slate-400 font-mono"><span class="break-all">${esc(uid)}</span> <span aria-hidden="true">📋</span></button>
+                      ${presenceLabel(uid)}
+                    </div>
+                  </div>
+                </div>
+                ${u.bio ? `<p class="ppw-profile-bio text-xs text-slate-200">${esc(u.bio)}</p>` : ""}
+
+                <div class="ppw-profile-counts text-xs text-slate-400">
+                  <span><b>${userPosts.length}</b> ပို့စ်များ</span>
+                  <span><b>${friCount}</b> သူငယ်ချင်း</span>
+                  ${telegram ? `<a href="${esc(telegram.href)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center min-h-8 px-2 rounded-full bg-sky-500/10 text-sky-300 text-xs font-bold">✈️ Telegram: ${esc(telegram.label)}</a>` : ""}
                 </div>
 
-                <div class="flex justify-center gap-6 py-2 border-y border-slate-800/80 text-xs">
-                  <div><div class="font-extrabold text-white text-sm">${userPosts.length}</div><div class="text-slate-400">ပို့စ်များ</div></div>
-                  <div><div class="font-extrabold text-white text-sm">${friCount}</div><div class="text-slate-400">သူငယ်ချင်း</div></div>
-                </div>
-
-                <div class="flex justify-center gap-2 pt-1 flex-wrap">
+                <div class="ppw-profile-actions">
                   ${isMe ? `
-                    <button type="button" onclick="openEditProfileModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">✏️ Profile ပြင်ရန်</button>
-                    <button type="button" onclick="logoutApp()" class="px-4 py-2 rounded-xl bg-rose-600/20 border border-rose-500/40 text-rose-300 text-xs font-bold">အကောင့်ထွက်မည်</button>
+                    <button type="button" onclick="openEditProfileModal()" class="ppw-profile-control px-3 rounded-xl bg-slate-800 text-white text-xs font-bold">✏️ Profile ပြင်ရန်</button>
+                    <button type="button" onclick="logoutApp()" class="ppw-profile-control px-3 rounded-xl text-rose-300 text-xs font-bold">အကောင့်ထွက်မည်</button>
                   ` : `
-                    <button type="button" onclick="openChat('${uid}')" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">💬 မက်ဆေ့ချ် ပို့မည်</button>
+                    <button type="button" onclick="openChat('${uid}')" class="ppw-profile-control px-3 rounded-xl bg-emerald-700 text-white text-xs font-bold">💬 မက်ဆေ့ချ် ပို့မည်</button>
                     ${isFri
-                      ? `<span class="px-4 py-2.5 rounded-xl bg-slate-800 text-emerald-400 text-xs font-bold">✓ Friends</span>`
-                      : `<button type="button" onclick="toggleFriendRequest('${uid}',this)" class="${isReq ? "px-4 py-2.5 rounded-xl bg-slate-800 border border-amber-500/40 text-amber-300 text-xs font-bold" : "px-4 py-2.5 rounded-xl bg-sky-600 text-white text-xs font-bold"}">${isReq ? "Requested" : "+ Add friend"}</button>`}
-                    ${isAdminUser(st.me) ? `<button type="button" onclick="toggleUserBlueMark('${uid}')" class="px-3 py-2.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold">${(u.blueMark || u.verified) ? "☑️ ဖြုတ်" : "☑️ ပေးမည်"}</button>` : ""}
+                      ? `<span class="ppw-profile-control px-3 rounded-xl bg-slate-800 text-emerald-400 text-xs font-bold">✓ Friends</span>`
+                      : `<button type="button" onclick="toggleFriendRequest('${uid}',this)" class="${isReq ? "min-h-[44px] px-3 rounded-xl bg-slate-800 border border-amber-500/40 text-amber-300 text-xs font-bold" : "min-h-[44px] px-3 rounded-xl bg-sky-700 text-white text-xs font-bold"}">${isReq ? "Requested" : "+ Add friend"}</button>`}
+                    ${isAdminUser(st.me) ? `<button type="button" onclick="toggleUserBlueMark('${uid}')" class="ppw-profile-control px-3 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold">${(u.blueMark || u.verified) ? "☑️ ဖြုတ်" : "☑️ ပေးမည်"}</button>` : ""}
                   `}
                 </div>
               </div>
-            </div>
+            </section>
 
             ${renderProfileFriends(u.friends)}
             <div class="space-y-2.5">
