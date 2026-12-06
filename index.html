@@ -49,13 +49,30 @@
     }
     .brand-title { font-size: 17px; font-weight: 800; }
     .brand-sub { font-size: 11px; color: var(--emerald); display: flex; align-items: center; gap: 5px; }
-    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); display: inline-block; animation: pulse 1.5s infinite; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); display: inline-block; animation: pulse 1.5s infinite; }
+    .live-dot.connected { background: var(--emerald); }
+    .live-dot.error { background: var(--danger); }
     @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
 
     .id-pill {
       background: var(--surface-2); border: 1px solid var(--border);
       padding: 5px 10px; border-radius: 999px;
       font-size: 11px; font-weight: 700; color: var(--emerald); cursor: pointer;
+    }
+
+    /* Setup Banner */
+    .setup-banner {
+      background: rgba(245, 158, 11, 0.14);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
     }
 
     /* Main Container */
@@ -148,7 +165,7 @@
     .chat-box {
       background: var(--surface); border: 1px solid var(--border);
       border-radius: 16px; display: flex; flex-direction: column;
-      height: calc(100vh - 205px); min-height: 410px;
+      height: calc(100vh - 215px); min-height: 400px;
     }
     .chat-top {
       padding: 11px 14px; border-bottom: 1px solid var(--border);
@@ -251,7 +268,7 @@
       background: var(--emerald); color: #03150e; font-weight: 800;
       padding: 9px 16px; border-radius: 999px; font-size: 12.5px;
       z-index: 99; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-      white-space: nowrap;
+      max-width: 92vw; text-align: center;
     }
   </style>
 </head>
@@ -265,11 +282,17 @@
       <div class="brand-logo">PPW</div>
       <div>
         <div class="brand-title">ဖြေးဖြေး ဝယ်</div>
-        <div class="brand-sub"><span class="live-dot"></span> <span id="syncStatusText">Ready • Live Marketplace</span></div>
+        <div class="brand-sub"><span id="liveDot" class="live-dot"></span> <span id="syncStatusText">Checking Cloud...</span></div>
       </div>
     </div>
     <div class="id-pill" onclick="copyMemberId()" id="headerMemberId">PPW-000000</div>
   </header>
+
+  <!-- Quick Setup Banner when Cloud URL is not set -->
+  <div id="cloudWarningBanner" class="setup-banner" style="display:none;" onclick="goToCloudSetup()">
+    <span>⚠️ ဖုန်းအားလုံးမြင်ရန် Firebase Database Link မထည့်ရသေးပါ</span>
+    <span style="background:var(--gold);color:#000;padding:3px 8px;border-radius:6px;white-space:nowrap;">ချိတ်မည် ➤</span>
+  </div>
 
   <main class="container">
 
@@ -277,11 +300,11 @@
     <section id="tab-market" class="section active">
       <input type="text" id="searchInput" class="search-box" placeholder="🔍 Page, YouTube, TikTok နာမည် သို့မဟုတ် ID ရှာရန်..." oninput="renderPosts()" />
       <div class="chips">
-        <button class="chip active" onclick="setCategory('ALL', this)">အားလုံး</button>
-        <button class="chip" onclick="setCategory('Facebook Page', this)">Facebook Page</button>
-        <button class="chip" onclick="setCategory('YouTube', this)">YouTube</button>
-        <button class="chip" onclick="setCategory('TikTok', this)">TikTok</button>
-        <button class="chip" onclick="setCategory('AI Service', this)">AI Service</button>
+        <button type="button" class="chip active" onclick="setCategory('ALL', this)">အားလုံး</button>
+        <button type="button" class="chip" onclick="setCategory('Facebook Page', this)">Facebook Page</button>
+        <button type="button" class="chip" onclick="setCategory('YouTube', this)">YouTube</button>
+        <button type="button" class="chip" onclick="setCategory('TikTok', this)">TikTok</button>
+        <button type="button" class="chip" onclick="setCategory('AI Service', this)">AI Service</button>
       </div>
       <div id="postsFeed"></div>
     </section>
@@ -367,6 +390,17 @@
 
     <!-- TAB 4: PROFILE, CLOUD SYNC & ADMIN -->
     <section id="tab-profile" class="section">
+      <!-- 1-Click Cloud Sync -->
+      <div class="card" style="padding:16px;border-color:rgba(16,185,129,0.4);">
+        <h4 style="margin:0 0 6px;font-size:15px;color:var(--emerald);">☁️ ဖုန်းအားလုံး တိုက်ရိုက်ချိတ်ဆက်ရန် (Firebase Sync)</h4>
+        <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Firebase Realtime Database Link (`https://...firebasedatabase.app`) သို့မဟုတ် `firebaseConfig` စာပိုဒ်တစ်ခုလုံးကို ထည့်ပြီး ချိတ်ဆက်နိုင်ပါသည်။</p>
+        <div class="form-group" style="margin-bottom:8px;">
+          <textarea id="firebaseUrlInput" class="textarea" rows="2" placeholder="https://phay-phay-wae-default-rtdb.asia-southeast1.firebasedatabase.app"></textarea>
+        </div>
+        <button id="connectCloudBtn" type="button" class="btn btn-primary" style="width:100%;" onclick="saveCloudUrl()">🔗 Cloud Database ချိတ်ဆက်မည်</button>
+        <div id="cloudDiagMsg" style="font-size:11.5px;margin-top:8px;color:var(--muted);"></div>
+      </div>
+
       <div class="card" style="padding:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
           <div>
@@ -382,16 +416,6 @@
             <button type="button" class="btn btn-primary" onclick="saveProfileName()">သိမ်းမည်</button>
           </div>
         </div>
-      </div>
-
-      <!-- 1-Click Cloud Sync -->
-      <div class="card" style="padding:16px;">
-        <h4 style="margin:0 0 6px;font-size:15px;color:var(--emerald);">☁️ ဖုန်းအားလုံး တိုက်ရိုက်ချိတ်ဆက်ရန် (Firebase Sync)</h4>
-        <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">အစ်ကို့ Firebase Realtime Database Link (`https://...firebasedatabase.app`) ထည့်လိုက်ရုံဖြင့် ဖုန်းအားလုံးတွင် Public Post နှင့် စာ/အသံဖိုင်များ ၁ စက္ကန့်အတွင်း တိုက်ရိုက်ပေါ်ပါမည်။</p>
-        <div class="form-group" style="margin-bottom:8px;">
-          <input type="text" id="firebaseUrlInput" class="input" placeholder="https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app" />
-        </div>
-        <button type="button" class="btn btn-primary" style="width:100%;" onclick="saveCloudUrl()">🔗 Cloud Database ချိတ်ဆက်မည်</button>
       </div>
 
       <!-- Admin Control -->
@@ -450,12 +474,26 @@
 
   <script>
     // =========================================================================
-    // 1. CLOUD CONFIG (အစ်ကို့ Firebase Realtime Database URL ကို ဒီနေရာမှာ ထည့်နိုင်ပါသည်)
+    // 1. CLOUD CONFIG (အစ်ကို့ Firebase Realtime Database Link ကို ဒီမှာ အသေထည့်ထားနိုင်ပါသည်)
     // =========================================================================
     const DEFAULT_DB_URL = "";
 
+    function extractFirebaseUrl(raw) {
+      if (!raw) return '';
+      const match = String(raw).match(/https:\/\/[a-zA-Z0-9-]+(?:-default-rtdb)?\.[a-zA-Z0-9.-]+(?:firebasedatabase\.app|firebaseio\.com)/);
+      if (match) return match[0].replace(/\/$/, '');
+      return String(raw).trim().replace(/\/$/, '');
+    }
+
+    function toArray(val) {
+      if (!val) return [];
+      if (Array.isArray(val)) return val.filter(Boolean);
+      if (typeof val === 'object') return Object.values(val).filter(Boolean);
+      return [];
+    }
+
     // =========================================================================
-    // 2. INDEXED-DB + LOCALSTORAGE ENGINE (ဖုန်း Storage မပြည့်ဘဲ Post/ပုံ/အသံ တန်းတင်နိုင်ရန်)
+    // 2. INDEXED-DB + LOCALSTORAGE ENGINE
     // =========================================================================
     const IDB_NAME = 'ppw_v2_storage';
     const IDB_STORE = 'kv';
@@ -504,7 +542,7 @@
     }
 
     let dbUrl = '';
-    try { dbUrl = (localStorage.getItem('ppw_v2_db_url') || DEFAULT_DB_URL).replace(/\/$/, ''); } catch (e) { dbUrl = DEFAULT_DB_URL; }
+    try { dbUrl = extractFirebaseUrl(localStorage.getItem('ppw_v2_db_url') || DEFAULT_DB_URL); } catch (e) { dbUrl = extractFirebaseUrl(DEFAULT_DB_URL); }
 
     let currentCategory = 'ALL';
     let compressedImageBase64 = '';
@@ -580,7 +618,7 @@
       t.textContent = msg;
       t.style.display = 'block';
       clearTimeout(t._timer);
-      t._timer = setTimeout(() => { t.style.display = 'none'; }, 2500);
+      t._timer = setTimeout(() => { t.style.display = 'none'; }, 2800);
     }
 
     function escapeHtml(str) {
@@ -588,34 +626,60 @@
     }
 
     // =========================================================================
-    // 4. CLOUD SYNC ENGINE (Firebase REST API)
+    // 4. CLOUD SYNC ENGINE (Firebase REST API + Live Diagnostics)
     // =========================================================================
+    function setConnectionStatus(status, text) {
+      const dot = document.getElementById('liveDot');
+      const label = document.getElementById('syncStatusText');
+      const banner = document.getElementById('cloudWarningBanner');
+      dot.className = 'live-dot ' + status;
+      label.textContent = text;
+      banner.style.display = dbUrl ? 'none' : 'flex';
+    }
+
     async function pushToCloud(path, data) {
-      if (!dbUrl) return;
+      if (!dbUrl) return false;
       try {
-        await fetch(`${dbUrl}/${path}.json`, {
+        const res = await fetch(`${dbUrl}/${path}.json`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data)
         });
-      } catch (e) {}
+        return res.ok;
+      } catch (e) { return false; }
     }
 
     async function pullFromCloud() {
       if (!dbUrl) {
-        document.getElementById('syncStatusText').textContent = 'Ready • Local & Cloud Sync';
+        setConnectionStatus('', 'Not Connected (Tap Banner)');
         return;
       }
       try {
         const res = await fetch(`${dbUrl}/ppw_v2.json`);
+        if (res.status === 401 || res.status === 403) {
+          setConnectionStatus('error', 'Firebase Rules Locked (401)');
+          document.getElementById('cloudDiagMsg').innerHTML = '<span style="color:#fca5a5;">❌ Firebase Rules ပိတ်နေပါသည် — Realtime Database -> Rules ထဲတွင် <code>".read": true, ".write": true</code> ပြောင်းပြီး Publish နှိပ်ပါ။</span>';
+          return;
+        }
         if (!res.ok) throw new Error('HTTP ' + res.status);
+
         const remote = await res.json();
-        document.getElementById('syncStatusText').textContent = 'Live Cloud Connected';
+        setConnectionStatus('connected', 'Live Cloud Connected');
+        document.getElementById('cloudDiagMsg').innerHTML = '<span style="color:var(--emerald);">✓ Firebase Server နှင့် တိုက်ရိုက်ချိတ်ဆက်ပြီးပါပြီ။</span>';
+
         if (remote) {
-          if (remote.posts) state.posts = Object.values(remote.posts).sort((a,b) => b.createdAt - a.createdAt);
-          if (remote.publicChat) state.publicChat = Object.values(remote.publicChat);
-          if (remote.roomMessages) state.roomMessages = remote.roomMessages;
-          if (remote.escrowRooms) state.escrowRooms = Object.values(remote.escrowRooms);
+          if (remote.posts) {
+            state.posts = toArray(remote.posts).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          }
+          if (remote.publicChat) {
+            state.publicChat = toArray(remote.publicChat);
+          }
+          if (remote.roomMessages && typeof remote.roomMessages === 'object') {
+            state.roomMessages = remote.roomMessages;
+          }
+          if (remote.escrowRooms) {
+            state.escrowRooms = toArray(remote.escrowRooms).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          }
           await saveState();
           renderPosts();
           renderChatMessages('public');
@@ -623,7 +687,7 @@
           if (activeModalRoomKey) renderChatMessages('modal');
         }
       } catch (e) {
-        document.getElementById('syncStatusText').textContent = 'Offline / Local Mode';
+        setConnectionStatus('error', 'Connection Error (Check Link)');
       }
     }
 
@@ -641,6 +705,11 @@
         renderChatMessages('public');
         renderEscrowRooms();
       }
+    }
+
+    function goToCloudSetup() {
+      switchTab('profile', document.querySelectorAll('.nav-item')[3]);
+      document.getElementById('firebaseUrlInput').focus();
     }
 
     function updateUserUI() {
@@ -665,12 +734,48 @@
       showToast('အမည် ပြောင်းလဲသိမ်းဆည်းပြီးပါပြီ');
     }
 
-    function saveCloudUrl() {
-      const val = document.getElementById('firebaseUrlInput').value.trim().replace(/\/$/, '');
-      dbUrl = val;
-      try { localStorage.setItem('ppw_v2_db_url', dbUrl); } catch (e) {}
-      showToast(dbUrl ? 'Cloud Database ချိတ်ဆက်ပြီးပါပြီ!' : 'Local Mode သို့ ပြောင်းလဲပြီးပါပြီ');
-      pullFromCloud();
+    async function saveCloudUrl() {
+      const raw = document.getElementById('firebaseUrlInput').value;
+      const cleanUrl = extractFirebaseUrl(raw);
+      const btn = document.getElementById('connectCloudBtn');
+      const diag = document.getElementById('cloudDiagMsg');
+
+      if (!cleanUrl || !cleanUrl.startsWith('https://')) {
+        showToast('Firebase Realtime Database Link အမှန် ထည့်ပေးပါ');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'ချိတ်ဆက်စစ်ဆေးနေပါသည်...';
+      document.getElementById('firebaseUrlInput').value = cleanUrl;
+
+      try {
+        const testRes = await fetch(`${cleanUrl}/ppw_v2/ping.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lastPing: Date.now(), by: user.id })
+        });
+
+        if (testRes.status === 401 || testRes.status === 403) {
+          diag.innerHTML = '<span style="color:#fca5a5;">❌ Firebase Rules ပိတ်နေပါသည်! Realtime Database -> Rules ထဲတွင် <code>".read": true, ".write": true</code> ပြောင်းပြီး Publish နှိပ်ပါ။</span>';
+          showToast('Firebase Rules ပိတ်နေပါသည်');
+          return;
+        }
+        if (!testRes.ok) throw new Error('HTTP ' + testRes.status);
+
+        dbUrl = cleanUrl;
+        try { localStorage.setItem('ppw_v2_db_url', dbUrl); } catch (e) {}
+        setConnectionStatus('connected', 'Live Cloud Connected');
+        diag.innerHTML = '<span style="color:var(--emerald);">✓ အောင်မြင်စွာ ချိတ်ဆက်ပြီးပါပြီ! ဖုန်းအားလုံး တိုက်ရိုက်မြင်ရပါပြီ။</span>';
+        showToast('Cloud Database ချိတ်ဆက်ပြီးပါပြီ! 🚀');
+        await pullFromCloud();
+      } catch (err) {
+        diag.innerHTML = '<span style="color:#fca5a5;">❌ ချိတ်ဆက်မရပါ — Link မှန်/မမှန် ပြန်စစ်ပေးပါ (' + escapeHtml(err.message) + ')</span>';
+        showToast('ချိတ်ဆက်မှု မအောင်မြင်ပါ');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔗 Cloud Database ချိတ်ဆက်မည်';
+      }
     }
 
     function toggleAdmin() {
@@ -763,7 +868,7 @@
 
         state.posts.unshift(newPost);
         await saveState();
-        pushToCloud(`ppw_v2/posts/${newPost.id}`, newPost);
+        const synced = await pushToCloud(`ppw_v2/posts/${newPost.id}`, newPost);
 
         document.getElementById('postTitle').value = '';
         document.getElementById('postSpec').value = '';
@@ -777,7 +882,7 @@
         document.querySelectorAll('.chip').forEach((c, idx) => c.classList.toggle('active', idx === 0));
         renderPosts();
         switchTab('market', document.querySelectorAll('.nav-item')[0]);
-        showToast('Public ဈေးကွက်တွင် တင်ပြီးပါပြီ! 🚀');
+        showToast(synced ? 'Cloud & Public တွင် တင်ပြီးပါပြီ! 🚀' : 'Public တွင် တင်ပြီးပါပြီ! 🚀');
       } catch (err) {
         showToast('Error: ' + err.message);
       } finally {
@@ -789,9 +894,9 @@
     function renderPosts() {
       const q = document.getElementById('searchInput').value.toLowerCase();
       const feed = document.getElementById('postsFeed');
-      const filtered = state.posts.filter(p => {
+      const filtered = toArray(state.posts).filter(p => {
         const matchCat = currentCategory === 'ALL' || p.category === currentCategory;
-        const matchText = !q || p.title.toLowerCase().includes(q) || p.sellerId.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
+        const matchText = !q || (p.title || '').toLowerCase().includes(q) || (p.sellerId || '').toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q);
         return matchCat && matchText;
       });
 
@@ -801,7 +906,7 @@
       }
 
       feed.innerHTML = filtered.map(p => {
-        const commentCount = (state.roomMessages['comments_' + p.id] || []).length;
+        const commentCount = toArray(state.roomMessages['comments_' + p.id]).length;
         const adminControls = user.isAdmin ? `
           <div style="display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
             <button type="button" class="btn btn-secondary" style="flex:1;padding:6px;font-size:11px;" onclick="toggleVerifyPost('${p.id}')">${p.verified ? 'Unverify' : '✓ Verify ပေးမည်'}</button>
@@ -957,17 +1062,20 @@
         senderId: user.id,
         senderName: user.name,
         time: timeStr,
+        createdAt: Date.now(),
         ...payload
       };
 
       if (ctx === 'public') {
+        state.publicChat = toArray(state.publicChat);
         state.publicChat.push(msg);
         await saveState();
         renderChatMessages('public');
         pushToCloud(`ppw_v2/publicChat/${msg.id}`, msg);
       } else if (activeModalRoomKey) {
-        if (!state.roomMessages[activeModalRoomKey]) state.roomMessages[activeModalRoomKey] = [];
-        state.roomMessages[activeModalRoomKey].push(msg);
+        const currentList = toArray(state.roomMessages[activeModalRoomKey]);
+        currentList.push(msg);
+        state.roomMessages[activeModalRoomKey] = currentList;
         await saveState();
         renderChatMessages('modal');
         renderPosts();
@@ -978,7 +1086,8 @@
     function renderChatMessages(ctx) {
       const containerId = ctx === 'public' ? 'publicMessages' : 'modalMessages';
       const box = document.getElementById(containerId);
-      const list = ctx === 'public' ? state.publicChat : (state.roomMessages[activeModalRoomKey] || []);
+      const rawList = ctx === 'public' ? state.publicChat : state.roomMessages[activeModalRoomKey];
+      const list = toArray(rawList).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
       if (!list.length) {
         box.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:12.5px;margin-top:30px;">စာရိုက်ပို့ခြင်း သို့မဟုတ် 🎤 နှိပ်၍ အသံဖိုင် အမြန်ပို့နိုင်ပါပြီ</div>`;
@@ -1066,6 +1175,7 @@
       if (!post) return;
 
       const roomId = `escrow_${post.id}_${user.id}`;
+      state.escrowRooms = toArray(state.escrowRooms);
       let room = state.escrowRooms.find(r => r.roomId === roomId);
 
       if (!room) {
@@ -1081,24 +1191,24 @@
           stage: 0,
           createdAt: Date.now()
         };
+        const sysMsg = {
+          id: 'sys_' + Date.now(),
+          type: 'system',
+          createdAt: Date.now(),
+          text: `🛡️ ဖြေးဖြေး ဝယ် ၃ ဦး ကြားခံအခန်း ဖွင့်လှစ်ပြီးပါပြီ။\nဝယ်သူ: ${user.name} (${user.id}) | ရောင်းသူ: ${post.sellerName} (${post.sellerId}) | ကြားခံ Admin: ပိုင်ဇော်ထက်\nတန်ဖိုး: ${post.price} — Admin အတည်ပြုချက် မရမချင်း ငွေကြိုမလွှဲပါနှင့်။`
+        };
         state.escrowRooms.unshift(room);
-        state.roomMessages[roomId] = [
-          {
-            id: 'sys_' + Date.now(),
-            type: 'system',
-            text: `🛡️ ဖြေးဖြေး ဝယ် ၃ ဦး ကြားခံအခန်း ဖွင့်လှစ်ပြီးပါပြီ။\nဝယ်သူ: ${user.name} (${user.id}) | ရောင်းသူ: ${post.sellerName} (${post.sellerId}) | ကြားခံ Admin: ပိုင်ဇော်ထက်\nတန်ဖိုး: ${post.price} — Admin အတည်ပြုချက် မရမချင်း ငွေကြိုမလွှဲပါနှင့်။`
-          }
-        ];
+        state.roomMessages[roomId] = [sysMsg];
         await saveState();
         pushToCloud(`ppw_v2/escrowRooms/${roomId}`, room);
-        pushToCloud(`ppw_v2/roomMessages/${roomId}`, state.roomMessages[roomId]);
+        pushToCloud(`ppw_v2/roomMessages/${roomId}/${sysMsg.id}`, sysMsg);
       }
 
       openEscrowRoom(roomId);
     }
 
     function openEscrowRoom(roomId) {
-      const room = state.escrowRooms.find(r => r.roomId === roomId);
+      const room = toArray(state.escrowRooms).find(r => r.roomId === roomId);
       if (!room) return;
       activeModalRoomKey = roomId;
       document.getElementById('modalChatTitle').textContent = '🛡️ ' + room.postTitle;
@@ -1111,7 +1221,7 @@
     }
 
     async function advanceEscrowStage() {
-      const room = state.escrowRooms.find(r => r.roomId === activeModalRoomKey);
+      const room = toArray(state.escrowRooms).find(r => r.roomId === activeModalRoomKey);
       if (!room) return;
       room.stage = ((room.stage || 0) + 1) % ESCROW_STAGES.length;
       document.getElementById('escrowStageText').textContent = ESCROW_STAGES[room.stage];
@@ -1121,9 +1231,10 @@
     }
 
     function renderEscrowRooms() {
+      const allRooms = toArray(state.escrowRooms);
       const myRooms = user.isAdmin
-        ? state.escrowRooms
-        : state.escrowRooms.filter(r => r.buyerId === user.id || r.sellerId === user.id);
+        ? allRooms
+        : allRooms.filter(r => r.buyerId === user.id || r.sellerId === user.id);
 
       document.getElementById('escrowCount').textContent = myRooms.length;
       const box = document.getElementById('escrowRoomsList');
