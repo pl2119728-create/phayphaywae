@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ဖြေးဖြေး ဝယ် — Phay Phay Wae V2</title>
+  <title>ဖြေးဖြေး ဝယ် — Phay Phay Wae</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Padauk:wght@400;700&display=swap" rel="stylesheet">
   <style>
@@ -14,7 +14,6 @@
       --border: #243044;
       --emerald: #10b981;
       --emerald-dark: #059669;
-      --emerald-glow: rgba(16, 185, 129, 0.16);
       --gold: #f59e0b;
       --danger: #ef4444;
       --text: #f3f4f6;
@@ -27,96 +26,67 @@
       color: var(--text);
       font-family: 'Inter', 'Padauk', sans-serif;
       line-height: 1.5;
-      padding-bottom: 78px;
+      padding-bottom: 80px;
       overflow-x: hidden;
     }
-    /* Header */
+
+    /* Top Header */
     .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      background: rgba(8, 12, 20, 0.92);
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(8, 12, 20, 0.94);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      padding: 11px 15px;
+      display: flex; align-items: center; justify-content: space-between;
     }
     .brand { display: flex; align-items: center; gap: 10px; }
     .brand-logo {
       width: 38px; height: 38px; border-radius: 12px;
       background: linear-gradient(135deg, var(--emerald), #047857);
       display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 16px; color: #fff;
+      font-weight: 800; font-size: 15px; color: #fff;
       box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
     }
-    .brand-title { font-size: 17px; font-weight: 800; letter-spacing: -0.2px; }
+    .brand-title { font-size: 17px; font-weight: 800; }
     .brand-sub { font-size: 11px; color: var(--emerald); display: flex; align-items: center; gap: 5px; }
-    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); display: inline-block; animation: pulse 1.6s infinite; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); display: inline-block; animation: pulse 1.5s infinite; }
     @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
 
     .id-pill {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--emerald);
-      cursor: pointer;
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 5px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; color: var(--emerald); cursor: pointer;
     }
 
-    /* Container */
+    /* Main Container */
     .container { max-width: 600px; margin: 0 auto; padding: 14px; }
     .section { display: none; }
-    .section.active { display: block; animation: fadeIn 0.18s ease; }
+    .section.active { display: block; animation: fadeIn 0.16s ease; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
-    /* Search & Chips */
+    /* Search & Category Chips */
     .search-box {
-      width: 100%;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 11px 14px;
-      border-radius: 12px;
-      font-size: 14px;
-      margin-bottom: 10px;
-      outline: none;
+      width: 100%; background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); padding: 11px 14px; border-radius: 12px;
+      font-size: 14px; margin-bottom: 10px; outline: none; font-family: inherit;
     }
     .search-box:focus { border-color: var(--emerald); }
-    .chips {
-      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px;
-      scrollbar-width: none;
-    }
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; scrollbar-width: none; }
     .chips::-webkit-scrollbar { display: none; }
     .chip {
-      white-space: nowrap;
-      padding: 7px 14px;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
+      white-space: nowrap; padding: 7px 14px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit;
     }
     .chip.active { background: var(--emerald); color: #04130d; border-color: var(--emerald); font-weight: 700; }
 
-    /* Post Card */
+    /* Post Cards */
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      overflow: hidden;
-      margin-bottom: 14px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden; margin-bottom: 14px;
       box-shadow: 0 6px 20px rgba(0,0,0,0.25);
     }
-    .card-header {
-      padding: 12px 14px 8px;
-      display: flex; align-items: center; justify-content: space-between;
-    }
+    .card-header { padding: 12px 14px 8px; display: flex; align-items: center; justify-content: space-between; }
     .seller-info { display: flex; align-items: center; gap: 9px; }
     .avatar {
       width: 34px; height: 34px; border-radius: 50%;
@@ -126,42 +96,31 @@
     }
     .seller-name { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
     .verified-badge {
-      background: rgba(16, 185, 129, 0.18);
-      color: var(--emerald);
-      border: 1px solid rgba(16, 185, 129, 0.4);
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 6px;
-      font-weight: 700;
+      background: rgba(16, 185, 129, 0.18); color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.4); font-size: 10px;
+      padding: 1px 6px; border-radius: 6px; font-weight: 700;
     }
     .post-meta { font-size: 11px; color: var(--muted); }
     .cat-tag {
-      font-size: 11px; font-weight: 700;
-      padding: 4px 9px; border-radius: 8px;
-      background: var(--surface-2); color: var(--gold);
-      border: 1px solid rgba(245, 158, 11, 0.25);
+      font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 8px;
+      background: var(--surface-2); color: var(--gold); border: 1px solid rgba(245, 158, 11, 0.25);
     }
-    .card-img {
-      width: 100%; max-height: 240px; object-fit: cover;
-      background: #0b101b; display: block; cursor: zoom-in;
-    }
+    .card-img { width: 100%; max-height: 250px; object-fit: cover; background: #0b101b; display: block; }
     .card-body { padding: 12px 14px; }
     .card-title { font-size: 16px; font-weight: 700; margin: 0 0 6px; }
     .card-desc { font-size: 13px; color: #d1d5db; margin: 0 0 10px; white-space: pre-line; }
     .price-row {
       display: flex; align-items: center; justify-content: space-between;
-      background: var(--surface-2); padding: 9px 12px; border-radius: 10px;
-      margin-bottom: 10px;
+      background: var(--surface-2); padding: 9px 12px; border-radius: 10px; margin-bottom: 10px;
     }
     .price-val { font-size: 16px; font-weight: 800; color: var(--emerald); }
     .spec-val { font-size: 12px; color: var(--muted); font-weight: 600; }
 
-    .card-actions { display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px; }
+    .card-actions { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; }
     .btn {
       border: none; border-radius: 11px; padding: 10px 12px;
       font-size: 13px; font-weight: 700; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      font-family: inherit;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit;
     }
     .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .btn-primary { background: var(--emerald); color: #03150e; }
@@ -179,12 +138,12 @@
     .input:focus, .select:focus, .textarea:focus { border-color: var(--emerald); }
     .upload-box {
       border: 1.5px dashed var(--border); border-radius: 12px;
-      padding: 18px; text-align: center; background: var(--surface);
+      padding: 16px; text-align: center; background: var(--surface);
       cursor: pointer; color: var(--muted); font-size: 13px;
     }
     .upload-preview { width: 100%; max-height: 180px; object-fit: cover; border-radius: 10px; margin-top: 10px; display: none; }
 
-    /* Chat & Voice System */
+    /* Chat & Voice */
     .chat-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .chat-box {
       background: var(--surface); border: 1px solid var(--border);
@@ -196,32 +155,28 @@
       display: flex; align-items: center; justify-content: space-between;
       font-size: 13px; font-weight: 700;
     }
-    .messages {
-      flex: 1; overflow-y: auto; padding: 12px;
-      display: flex; flex-direction: column; gap: 10px;
-    }
+    .messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
     .msg {
       max-width: 82%; padding: 9px 12px; border-radius: 14px;
       font-size: 13.5px; position: relative; word-break: break-word;
     }
     .msg.other { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
     .msg.mine { align-self: flex-end; background: #064e3b; border: 1px solid #047857; border-bottom-right-radius: 4px; }
-    .msg.admin { align-self: center; max-width: 92%; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4); text-align: center; font-size: 12px; }
+    .msg.admin { align-self: center; max-width: 94%; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.4); text-align: center; font-size: 12px; white-space: pre-line; }
     .msg-sender { font-size: 11px; font-weight: 700; color: var(--emerald); margin-bottom: 3px; }
     .msg.mine .msg-sender { color: #6ee7b7; }
     .msg-time { font-size: 10px; color: var(--muted); text-align: right; margin-top: 4px; }
 
-    /* Voice Bubble */
+    /* Voice Note Player */
     .voice-player {
       display: flex; align-items: center; gap: 9px;
-      background: rgba(0,0,0,0.25); padding: 6px 10px; border-radius: 10px;
+      background: rgba(0,0,0,0.28); padding: 6px 10px; border-radius: 10px;
       min-width: 185px; margin-top: 3px;
     }
     .play-btn {
       width: 30px; height: 30px; border-radius: 50%; border: none;
       background: var(--emerald); color: #03150e; font-weight: 800;
-      cursor: pointer; display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
     }
     .wave-bar { flex: 1; height: 5px; background: rgba(255,255,255,0.2); border-radius: 4px; overflow: hidden; }
     .wave-fill { height: 100%; width: 0%; background: var(--emerald); transition: width 0.1s linear; }
@@ -253,7 +208,7 @@
       padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #fca5a5;
     }
 
-    /* Escrow Room Card */
+    /* Escrow Rooms */
     .room-item {
       background: var(--surface); border: 1px solid var(--border);
       padding: 12px 14px; border-radius: 14px; margin-bottom: 10px;
@@ -261,11 +216,10 @@
     }
     .escrow-bar {
       background: #0d1626; padding: 8px 12px; border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      font-size: 11.5px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px;
     }
 
-    /* Bottom Nav */
+    /* Bottom Navigation */
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
       background: rgba(11, 16, 27, 0.96); backdrop-filter: blur(12px);
@@ -283,20 +237,21 @@
 
     /* Modal */
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+      position: fixed; inset: 0; background: rgba(0,0,0,0.8);
       z-index: 60; display: none; align-items: flex-end; justify-content: center;
     }
     .modal-backdrop.open { display: flex; }
     .modal-sheet {
       width: 100%; max-width: 600px; background: var(--bg);
       border-top: 1px solid var(--border); border-radius: 20px 20px 0 0;
-      max-height: 88vh; display: flex; flex-direction: column;
+      max-height: 90vh; display: flex; flex-direction: column;
     }
     .toast {
       position: fixed; top: 68px; left: 50%; transform: translateX(-50%);
       background: var(--emerald); color: #03150e; font-weight: 800;
       padding: 9px 16px; border-radius: 999px; font-size: 12.5px;
-      z-index: 99; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      z-index: 99; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      white-space: nowrap;
     }
   </style>
 </head>
@@ -309,8 +264,8 @@
     <div class="brand">
       <div class="brand-logo">PPW</div>
       <div>
-        <div class="brand-title">ဖြေးဖြေး ဝယ် <span style="font-size:11px;color:var(--gold);">V2</span></div>
-        <div class="brand-sub"><span class="live-dot"></span> <span id="syncStatusText">Live Marketplace & Escrow</span></div>
+        <div class="brand-title">ဖြေးဖြေး ဝယ်</div>
+        <div class="brand-sub"><span class="live-dot"></span> <span id="syncStatusText">Ready • Live Marketplace</span></div>
       </div>
     </div>
     <div class="id-pill" onclick="copyMemberId()" id="headerMemberId">PPW-000000</div>
@@ -321,7 +276,7 @@
     <!-- TAB 1: PUBLIC MARKETPLACE -->
     <section id="tab-market" class="section active">
       <input type="text" id="searchInput" class="search-box" placeholder="🔍 Page, YouTube, TikTok နာမည် သို့မဟုတ် ID ရှာရန်..." oninput="renderPosts()" />
-      <div class="chips" id="categoryChips">
+      <div class="chips">
         <button class="chip active" onclick="setCategory('ALL', this)">အားလုံး</button>
         <button class="chip" onclick="setCategory('Facebook Page', this)">Facebook Page</button>
         <button class="chip" onclick="setCategory('YouTube', this)">YouTube</button>
@@ -363,20 +318,20 @@
         <div class="form-group">
           <label class="label">ပုံထည့်ရန် (Auto-Compress မြန်ဆန်စနစ်)</label>
           <div class="upload-box" onclick="document.getElementById('postImageInput').click()">
-            📷 ဖုန်း Gallery မှ ပုံရွေးချယ်ရန် နှိပ်ပါ
+            📷 ဖုန်း Gallery မှ ပုံရွေးချယ်ရန် နှိပ်ပါ (ပုံမထည့်ဘဲလည်း တင်နိုင်ပါသည်)
             <img id="postImagePreview" class="upload-preview" alt="Preview" />
           </div>
           <input type="file" id="postImageInput" accept="image/*" style="display:none" onchange="handleImageUpload(event)" />
         </div>
-        <button class="btn btn-primary" style="width:100%;padding:13px;font-size:15px;" onclick="submitPost()">🚀 Public တွင် ချက်ချင်းတင်မည်</button>
+        <button id="submitPostBtn" type="button" class="btn btn-primary" style="width:100%;padding:13px;font-size:15px;" onclick="submitPost()">🚀 Public တွင် ချက်ချင်းတင်မည်</button>
       </div>
     </section>
 
     <!-- TAB 3: FAST TEXT & VOICE CHAT + 3-PARTY ESCROW -->
     <section id="tab-chat" class="section">
       <div class="chat-tabs">
-        <button id="subTabPublicBtn" class="btn btn-primary" onclick="switchChatView('public')">🌐 Public စကားဝိုင်း</button>
-        <button id="subTabEscrowBtn" class="btn btn-secondary" onclick="switchChatView('escrow')">🛡️ ကြားခံအခန်း (<span id="escrowCount">0</span>)</button>
+        <button id="subTabPublicBtn" type="button" class="btn btn-primary" onclick="switchChatView('public')">🌐 Public စကားဝိုင်း</button>
+        <button id="subTabEscrowBtn" type="button" class="btn btn-secondary" onclick="switchChatView('escrow')">🛡️ ကြားခံအခန်း (<span id="escrowCount">0</span>)</button>
       </div>
 
       <!-- Public Lobby Chat -->
@@ -387,16 +342,16 @@
         </div>
         <div id="publicMessages" class="messages"></div>
         <div class="chat-input-bar">
-          <button id="pubMicBtn" class="icon-btn mic-btn" onclick="toggleRecord('public')" title="အသံဖိုင်ပို့ရန်">🎤</button>
+          <button id="pubMicBtn" type="button" class="icon-btn mic-btn" onclick="toggleRecord('public')" title="အသံဖိုင်ပို့ရန်">🎤</button>
           <div id="pubRecBanner" class="rec-banner">
             <span>🔴 အသံဖမ်းနေသည်... <span id="pubRecTimer">00:00</span></span>
-            <div style="display:flex;gap:8px;">
+            <div style="display:flex;gap:10px;">
               <span style="cursor:pointer;color:#fff;" onclick="cancelRecord('public')">✕</span>
               <span style="cursor:pointer;color:var(--emerald);" onclick="stopAndSendRecord('public')">ပို့မည် ➤</span>
             </div>
           </div>
           <input type="text" id="pubChatInput" class="chat-input" placeholder="Public မှာ စာပို့ရန်..." onkeydown="if(event.key==='Enter') sendTextMessage('public')" />
-          <button class="icon-btn send-btn" onclick="sendTextMessage('public')">➤</button>
+          <button type="button" class="icon-btn send-btn" onclick="sendTextMessage('public')">➤</button>
         </div>
       </div>
 
@@ -418,25 +373,25 @@
             <div style="font-size:12px;color:var(--muted);">သင်၏ ကိုယ်ပိုင် Member ID</div>
             <div id="profileMemberId" style="font-size:20px;font-weight:800;color:var(--emerald);">PPW-000000</div>
           </div>
-          <button class="btn btn-secondary" onclick="copyMemberId()">📋 ID ကူးမည်</button>
+          <button type="button" class="btn btn-secondary" onclick="copyMemberId()">📋 ID ကူးမည်</button>
         </div>
-        <div class="form-group">
+        <div class="form-group" style="margin-bottom:0;">
           <label class="label">အမည် ပြင်ဆင်ရန်</label>
           <div style="display:flex;gap:8px;">
             <input type="text" id="profileNameInput" class="input" placeholder="သင့်အမည် ထည့်ပါ" />
-            <button class="btn btn-primary" onclick="saveProfileName()">သိမ်းမည်</button>
+            <button type="button" class="btn btn-primary" onclick="saveProfileName()">သိမ်းမည်</button>
           </div>
         </div>
       </div>
 
       <!-- 1-Click Cloud Sync -->
       <div class="card" style="padding:16px;">
-        <h4 style="margin:0 0 6px;font-size:15px;color:var(--emerald);">☁️ ဖုန်းအားလုံး တိုက်ရိုက်ချိတ်ဆက်ရန် (Cloud Sync)</h4>
-        <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">Firebase Realtime Database URL ထည့်ထားပါက ဖုန်းအားလုံးတွင် Public Post နှင့် စာ/အသံဖိုင်များ ၁ စက္ကန့်အတွင်း တိုက်ရိုက်ပေါ်ပါမည်။</p>
+        <h4 style="margin:0 0 6px;font-size:15px;color:var(--emerald);">☁️ ဖုန်းအားလုံး တိုက်ရိုက်ချိတ်ဆက်ရန် (Firebase Sync)</h4>
+        <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">အစ်ကို့ Firebase Realtime Database Link (`https://...firebasedatabase.app`) ထည့်လိုက်ရုံဖြင့် ဖုန်းအားလုံးတွင် Public Post နှင့် စာ/အသံဖိုင်များ ၁ စက္ကန့်အတွင်း တိုက်ရိုက်ပေါ်ပါမည်။</p>
         <div class="form-group" style="margin-bottom:8px;">
           <input type="text" id="firebaseUrlInput" class="input" placeholder="https://your-project-default-rtdb.asia-southeast1.firebasedatabase.app" />
         </div>
-        <button class="btn btn-primary" style="width:100%;" onclick="saveCloudUrl()">🔗 Cloud Database ချိတ်ဆက်မည်</button>
+        <button type="button" class="btn btn-primary" style="width:100%;" onclick="saveCloudUrl()">🔗 Cloud Database ချိတ်ဆက်မည်</button>
       </div>
 
       <!-- Admin Control -->
@@ -444,11 +399,11 @@
         <h4 style="margin:0 0 6px;font-size:15px;color:var(--gold);">👑 Admin Control (ပိုင်ဇော်ထက်)</h4>
         <div id="adminLoginArea" style="display:flex;gap:8px;margin-top:8px;">
           <input type="password" id="adminPinInput" class="input" placeholder="Admin PIN (2026)" />
-          <button class="btn btn-secondary" onclick="toggleAdmin()">ဝင်မည်</button>
+          <button type="button" class="btn btn-secondary" onclick="toggleAdmin()">ဝင်မည်</button>
         </div>
         <div id="adminActiveArea" style="display:none;margin-top:8px;">
           <div style="font-size:12.5px;color:var(--emerald);font-weight:700;margin-bottom:8px;">✓ Admin Mode ပွင့်နေပါသည် — Post များကို Verified ပေးခြင်း၊ ဖျက်ခြင်းနှင့် ကြားခံအခန်းအားလုံးကို စစ်ဆေးနိုင်ပါသည်။</div>
-          <button class="btn btn-danger" onclick="logoutAdmin()">Admin Mode ပိတ်မည်</button>
+          <button type="button" class="btn btn-danger" onclick="logoutAdmin()">Admin Mode ပိတ်မည်</button>
         </div>
       </div>
     </section>
@@ -463,57 +418,97 @@
           <div id="modalChatTitle" style="font-size:14px;">Chat Room</div>
           <div id="modalChatSub" style="font-size:11px;color:var(--emerald);">Live Text & Voice</div>
         </div>
-        <button class="btn btn-secondary" style="padding:6px 10px;" onclick="closeChatModal()">✕ ပိတ်မည်</button>
+        <button type="button" class="btn btn-secondary" style="padding:6px 10px;" onclick="closeChatModal()">✕ ပိတ်မည်</button>
       </div>
       <div id="escrowStatusBar" class="escrow-bar" style="display:none;">
         <span>အဆင့်: <strong id="escrowStageText" style="color:var(--gold);">၁. ဆွေးနွေးနေဆဲ</strong></span>
-        <button class="btn btn-primary" style="padding:5px 9px;font-size:11px;" onclick="advanceEscrowStage()">နောက်တစ်ဆင့်တိုးမည် ➤</button>
+        <button type="button" class="btn btn-primary" style="padding:5px 9px;font-size:11px;" onclick="advanceEscrowStage()">နောက်တစ်ဆင့်တိုးမည် ➤</button>
       </div>
       <div id="modalMessages" class="messages" style="height:52vh;"></div>
       <div class="chat-input-bar">
-        <button id="modMicBtn" class="icon-btn mic-btn" onclick="toggleRecord('modal')">🎤</button>
+        <button id="modMicBtn" type="button" class="icon-btn mic-btn" onclick="toggleRecord('modal')">🎤</button>
         <div id="modRecBanner" class="rec-banner">
           <span>🔴 အသံဖမ်းနေသည်... <span id="modRecTimer">00:00</span></span>
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:10px;">
             <span style="cursor:pointer;color:#fff;" onclick="cancelRecord('modal')">✕</span>
             <span style="cursor:pointer;color:var(--emerald);" onclick="stopAndSendRecord('modal')">ပို့မည် ➤</span>
           </div>
         </div>
         <input type="text" id="modChatInput" class="chat-input" placeholder="စာရိုက်ပို့ရန် (သို့) 🎤 နှိပ်ပြီး အသံပို့ရန်..." onkeydown="if(event.key==='Enter') sendTextMessage('modal')" />
-        <button class="icon-btn send-btn" onclick="sendTextMessage('modal')">➤</button>
+        <button type="button" class="icon-btn send-btn" onclick="sendTextMessage('modal')">➤</button>
       </div>
     </div>
   </div>
 
   <!-- Bottom Navigation -->
   <nav class="bottom-nav">
-    <button class="nav-item active" onclick="switchTab('market', this)"><span class="nav-icon">🏪</span><span>ဈေးကွက်</span></button>
-    <button class="nav-item" onclick="switchTab('post', this)"><span class="nav-icon">➕</span><span>Post တင်ရန်</span></button>
-    <button class="nav-item" onclick="switchTab('chat', this)"><span class="nav-icon">💬</span><span>စာ/အသံ Chat</span></button>
-    <button class="nav-item" onclick="switchTab('profile', this)"><span class="nav-icon">👤</span><span>အကောင့်</span></button>
+    <button type="button" class="nav-item active" onclick="switchTab('market', this)"><span class="nav-icon">🏪</span><span>ဈေးကွက်</span></button>
+    <button type="button" class="nav-item" onclick="switchTab('post', this)"><span class="nav-icon">➕</span><span>Post တင်ရန်</span></button>
+    <button type="button" class="nav-item" onclick="switchTab('chat', this)"><span class="nav-icon">💬</span><span>စာ/အသံ Chat</span></button>
+    <button type="button" class="nav-item" onclick="switchTab('profile', this)"><span class="nav-icon">👤</span><span>အကောင့်</span></button>
   </nav>
 
   <script>
     // =========================================================================
-    // 1. CLOUD CONFIG (Firebase Realtime Database URL ထည့်လိုက်ရုံဖြင့် ဖုန်းအားလုံး Sync ဖြစ်ပါမည်)
+    // 1. CLOUD CONFIG (အစ်ကို့ Firebase Realtime Database URL ကို ဒီနေရာမှာ ထည့်နိုင်ပါသည်)
     // =========================================================================
-    const DEFAULT_DB_URL = ""; // ဥပမာ: "https://phay-phay-wae-v2-default-rtdb.asia-southeast1.firebasedatabase.app"
+    const DEFAULT_DB_URL = "";
 
     // =========================================================================
-    // 2. PERSISTENT USER & STATE (APK ပိတ်ပြီး ပြန်ဖွင့်တိုင်း အကောင့်မထွက်စေရန်)
+    // 2. INDEXED-DB + LOCALSTORAGE ENGINE (ဖုန်း Storage မပြည့်ဘဲ Post/ပုံ/အသံ တန်းတင်နိုင်ရန်)
     // =========================================================================
-    let user = JSON.parse(localStorage.getItem('ppw_v2_user'));
+    const IDB_NAME = 'ppw_v2_storage';
+    const IDB_STORE = 'kv';
+
+    function idbSet(key, val) {
+      return new Promise(resolve => {
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+          req.onsuccess = () => {
+            const tx = req.result.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put(val, key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          };
+          req.onerror = () => resolve(false);
+        } catch (e) { resolve(false); }
+      });
+    }
+
+    function idbGet(key) {
+      return new Promise(resolve => {
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE);
+          req.onsuccess = () => {
+            const tx = req.result.transaction(IDB_STORE, 'readonly');
+            const getReq = tx.objectStore(IDB_STORE).get(key);
+            getReq.onsuccess = () => resolve(getReq.result || null);
+            getReq.onerror = () => resolve(null);
+          };
+          req.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    }
+
+    // =========================================================================
+    // 3. PERSISTENT USER & STATE
+    // =========================================================================
+    let user = null;
+    try { user = JSON.parse(localStorage.getItem('ppw_v2_user')); } catch (e) {}
     if (!user) {
       const randId = 'PPW-' + Math.floor(100000 + Math.random() * 900000);
       user = { id: randId, name: 'Member ' + randId.slice(-4), isAdmin: false };
-      localStorage.setItem('ppw_v2_user', JSON.stringify(user));
+      try { localStorage.setItem('ppw_v2_user', JSON.stringify(user)); } catch (e) {}
     }
 
-    let dbUrl = (localStorage.getItem('ppw_v2_db_url') || DEFAULT_DB_URL).replace(/\/$/, '');
+    let dbUrl = '';
+    try { dbUrl = (localStorage.getItem('ppw_v2_db_url') || DEFAULT_DB_URL).replace(/\/$/, ''); } catch (e) { dbUrl = DEFAULT_DB_URL; }
+
     let currentCategory = 'ALL';
     let compressedImageBase64 = '';
     let activeModalRoomKey = '';
-    let activeModalType = ''; // 'post' or 'escrow'
 
     const defaultPosts = [
       {
@@ -545,26 +540,47 @@
     ];
 
     let state = {
-      posts: JSON.parse(localStorage.getItem('ppw_v2_posts')) || defaultPosts,
-      publicChat: JSON.parse(localStorage.getItem('ppw_v2_pub_chat')) || [
-        { id: 'm1', senderId: 'PPW-889900', senderName: 'ပိုင်ဇော်ထက် (Admin)', type: 'text', text: 'မင်္ဂလာပါ ဖြေးဖြေး ဝယ် V2 မှ ကြိုဆိုပါတယ်။ စာနှင့် အသံဖိုင်များကို အမြန်ပို့ပြီး ကြားခံစနစ်ဖြင့် စိတ်ချလက်ချ အရောင်းအဝယ် ပြုလုပ်နိုင်ပါပြီ။', time: 'ယခုလေးတင်' }
+      posts: defaultPosts,
+      publicChat: [
+        { id: 'm1', senderId: 'PPW-889900', senderName: 'ပိုင်ဇော်ထက် (Admin)', type: 'text', text: 'မင်္ဂလာပါ ဖြေးဖြေး ဝယ် မှ ကြိုဆိုပါတယ်။ စာနှင့် အသံဖိုင်များကို အမြန်ပို့ပြီး ကြားခံစနစ်ဖြင့် စိတ်ချလက်ချ အရောင်းအဝယ် ပြုလုပ်နိုင်ပါပြီ။', time: 'ယခုလေးတင်' }
       ],
-      roomMessages: JSON.parse(localStorage.getItem('ppw_v2_room_msgs')) || {},
-      escrowRooms: JSON.parse(localStorage.getItem('ppw_v2_escrow_rooms')) || []
+      roomMessages: {},
+      escrowRooms: []
     };
 
-    function saveLocal() {
-      localStorage.setItem('ppw_v2_posts', JSON.stringify(state.posts));
-      localStorage.setItem('ppw_v2_pub_chat', JSON.stringify(state.publicChat));
-      localStorage.setItem('ppw_v2_room_msgs', JSON.stringify(state.roomMessages));
-      localStorage.setItem('ppw_v2_escrow_rooms', JSON.stringify(state.escrowRooms));
+    async function saveState() {
+      await idbSet('ppw_state', state);
+      try {
+        localStorage.setItem('ppw_v2_state_lite', JSON.stringify({
+          posts: state.posts.slice(0, 15).map(p => ({ ...p, image: '' })),
+          publicChat: state.publicChat.slice(-30),
+          roomMessages: state.roomMessages,
+          escrowRooms: state.escrowRooms
+        }));
+      } catch (e) {}
+    }
+
+    async function loadState() {
+      const saved = await idbGet('ppw_state');
+      if (saved) {
+        state = { ...state, ...saved };
+      } else {
+        try {
+          const lite = JSON.parse(localStorage.getItem('ppw_v2_state_lite'));
+          if (lite) state = { ...state, ...lite };
+        } catch (e) {}
+      }
+      renderPosts();
+      renderChatMessages('public');
+      renderEscrowRooms();
     }
 
     function showToast(msg) {
       const t = document.getElementById('toast');
       t.textContent = msg;
       t.style.display = 'block';
-      setTimeout(() => { t.style.display = 'none'; }, 2400);
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => { t.style.display = 'none'; }, 2500);
     }
 
     function escapeHtml(str) {
@@ -572,7 +588,7 @@
     }
 
     // =========================================================================
-    // 3. CLOUD SYNC ENGINE (Firebase REST API)
+    // 4. CLOUD SYNC ENGINE (Firebase REST API)
     // =========================================================================
     async function pushToCloud(path, data) {
       if (!dbUrl) return;
@@ -582,16 +598,17 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data)
         });
-      } catch (e) { console.warn('Cloud push skipped:', e); }
+      } catch (e) {}
     }
 
     async function pullFromCloud() {
       if (!dbUrl) {
-        document.getElementById('syncStatusText').textContent = 'Instant Local & Ready for Cloud';
+        document.getElementById('syncStatusText').textContent = 'Ready • Local & Cloud Sync';
         return;
       }
       try {
         const res = await fetch(`${dbUrl}/ppw_v2.json`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const remote = await res.json();
         document.getElementById('syncStatusText').textContent = 'Live Cloud Connected';
         if (remote) {
@@ -599,21 +616,21 @@
           if (remote.publicChat) state.publicChat = Object.values(remote.publicChat);
           if (remote.roomMessages) state.roomMessages = remote.roomMessages;
           if (remote.escrowRooms) state.escrowRooms = Object.values(remote.escrowRooms);
-          saveLocal();
+          await saveState();
           renderPosts();
           renderChatMessages('public');
           renderEscrowRooms();
           if (activeModalRoomKey) renderChatMessages('modal');
         }
       } catch (e) {
-        document.getElementById('syncStatusText').textContent = 'Reconnecting Cloud...';
+        document.getElementById('syncStatusText').textContent = 'Offline / Local Mode';
       }
     }
 
     setInterval(pullFromCloud, 2500);
 
     // =========================================================================
-    // 4. NAVIGATION & PROFILE
+    // 5. NAVIGATION & PROFILE
     // =========================================================================
     function switchTab(tab, btn) {
       document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
@@ -636,7 +653,7 @@
     }
 
     function copyMemberId() {
-      navigator.clipboard?.writeText(user.id);
+      try { navigator.clipboard.writeText(user.id); } catch (e) {}
       showToast('Member ID ကူးပြီးပါပြီ: ' + user.id);
     }
 
@@ -644,14 +661,14 @@
       const val = document.getElementById('profileNameInput').value.trim();
       if (!val) return;
       user.name = val;
-      localStorage.setItem('ppw_v2_user', JSON.stringify(user));
+      try { localStorage.setItem('ppw_v2_user', JSON.stringify(user)); } catch (e) {}
       showToast('အမည် ပြောင်းလဲသိမ်းဆည်းပြီးပါပြီ');
     }
 
     function saveCloudUrl() {
       const val = document.getElementById('firebaseUrlInput').value.trim().replace(/\/$/, '');
       dbUrl = val;
-      localStorage.setItem('ppw_v2_db_url', dbUrl);
+      try { localStorage.setItem('ppw_v2_db_url', dbUrl); } catch (e) {}
       showToast(dbUrl ? 'Cloud Database ချိတ်ဆက်ပြီးပါပြီ!' : 'Local Mode သို့ ပြောင်းလဲပြီးပါပြီ');
       pullFromCloud();
     }
@@ -661,7 +678,7 @@
       if (pin === '2026') {
         user.isAdmin = true;
         user.name = 'ပိုင်ဇော်ထက် (Admin)';
-        localStorage.setItem('ppw_v2_user', JSON.stringify(user));
+        try { localStorage.setItem('ppw_v2_user', JSON.stringify(user)); } catch (e) {}
         updateUserUI();
         renderPosts();
         showToast('Admin Mode ပွင့်ပါပြီ!');
@@ -672,14 +689,14 @@
 
     function logoutAdmin() {
       user.isAdmin = false;
-      localStorage.setItem('ppw_v2_user', JSON.stringify(user));
+      try { localStorage.setItem('ppw_v2_user', JSON.stringify(user)); } catch (e) {}
       updateUserUI();
       renderPosts();
       showToast('Admin Mode ပိတ်လိုက်ပါပြီ');
     }
 
     // =========================================================================
-    // 5. PUBLIC MARKETPLACE & FAST IMAGE COMPRESSION
+    // 6. PUBLIC MARKETPLACE & INSTANT POSTING
     // =========================================================================
     function setCategory(cat, el) {
       currentCategory = cat;
@@ -706,7 +723,7 @@
           const prev = document.getElementById('postImagePreview');
           prev.src = compressedImageBase64;
           prev.style.display = 'block';
-          showToast('ပုံအရွယ်အစား ချုံ့ပြီး အသင့်ဖြစ်ပါပြီ');
+          showToast('ပုံထည့်ပြီးပါပြီ ✓');
         };
         img.src = ev.target.result;
       };
@@ -721,38 +738,52 @@
       const desc = document.getElementById('postDesc').value.trim();
 
       if (!title || !price) {
-        showToast('ခေါင်းစဉ်နှင့် ဈေးနှုန်း ထည့်ပေးပါ');
+        showToast('ကျေးဇူးပြု၍ ခေါင်းစဉ်နှင့် ဈေးနှုန်း ထည့်ပါ');
         return;
       }
 
-      const newPost = {
-        id: 'post_' + Date.now(),
-        category,
-        title,
-        spec: spec || 'Verified Listing',
-        price,
-        desc: desc || 'ဖြေးဖြေး ဝယ် ကြားခံစနစ်ဖြင့် စိတ်ချလက်ချ ဝယ်ယူနိုင်ပါသည်။',
-        image: compressedImageBase64,
-        sellerId: user.id,
-        sellerName: user.name,
-        verified: user.isAdmin,
-        createdAt: Date.now()
-      };
+      const btn = document.getElementById('submitPostBtn');
+      btn.disabled = true;
+      btn.textContent = 'တင်နေပါသည်...';
 
-      state.posts.unshift(newPost);
-      saveLocal();
-      await pushToCloud(`ppw_v2/posts/${newPost.id}`, newPost);
+      try {
+        const newPost = {
+          id: 'post_' + Date.now(),
+          category,
+          title,
+          spec: spec || 'Verified Listing',
+          price,
+          desc: desc || 'ဖြေးဖြေး ဝယ် ကြားခံစနစ်ဖြင့် စိတ်ချလက်ချ ဝယ်ယူနိုင်ပါသည်။',
+          image: compressedImageBase64 || '',
+          sellerId: user.id,
+          sellerName: user.name,
+          verified: Boolean(user.isAdmin),
+          createdAt: Date.now()
+        };
 
-      document.getElementById('postTitle').value = '';
-      document.getElementById('postSpec').value = '';
-      document.getElementById('postPrice').value = '';
-      document.getElementById('postDesc').value = '';
-      compressedImageBase64 = '';
-      document.getElementById('postImagePreview').style.display = 'none';
+        state.posts.unshift(newPost);
+        await saveState();
+        pushToCloud(`ppw_v2/posts/${newPost.id}`, newPost);
 
-      renderPosts();
-      switchTab('market', document.querySelectorAll('.nav-item')[0]);
-      showToast('Public ဈေးကွက်တွင် တင်ပြီးပါပြီ!');
+        document.getElementById('postTitle').value = '';
+        document.getElementById('postSpec').value = '';
+        document.getElementById('postPrice').value = '';
+        document.getElementById('postDesc').value = '';
+        document.getElementById('postImageInput').value = '';
+        compressedImageBase64 = '';
+        document.getElementById('postImagePreview').style.display = 'none';
+
+        currentCategory = 'ALL';
+        document.querySelectorAll('.chip').forEach((c, idx) => c.classList.toggle('active', idx === 0));
+        renderPosts();
+        switchTab('market', document.querySelectorAll('.nav-item')[0]);
+        showToast('Public ဈေးကွက်တွင် တင်ပြီးပါပြီ! 🚀');
+      } catch (err) {
+        showToast('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 Public တွင် ချက်ချင်းတင်မည်';
+      }
     }
 
     function renderPosts() {
@@ -773,15 +804,15 @@
         const commentCount = (state.roomMessages['comments_' + p.id] || []).length;
         const adminControls = user.isAdmin ? `
           <div style="display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
-            <button class="btn btn-secondary" style="flex:1;padding:6px;font-size:11px;" onclick="toggleVerifyPost('${p.id}')">${p.verified ? 'Unverify' : '✓ Verify ပေးမည်'}</button>
-            <button class="btn btn-danger" style="padding:6px 10px;font-size:11px;" onclick="deletePost('${p.id}')">ဖျက်မည်</button>
+            <button type="button" class="btn btn-secondary" style="flex:1;padding:6px;font-size:11px;" onclick="toggleVerifyPost('${p.id}')">${p.verified ? 'Unverify' : '✓ Verify ပေးမည်'}</button>
+            <button type="button" class="btn btn-danger" style="padding:6px 10px;font-size:11px;" onclick="deletePost('${p.id}')">ဖျက်မည်</button>
           </div>` : '';
 
         return `
           <article class="card">
             <div class="card-header">
               <div class="seller-info">
-                <div class="avatar">${escapeHtml(p.sellerName.charAt(0))}</div>
+                <div class="avatar">${escapeHtml((p.sellerName || 'M').charAt(0))}</div>
                 <div>
                   <div class="seller-name">
                     ${escapeHtml(p.sellerName)}
@@ -801,8 +832,8 @@
                 <span class="price-val">${escapeHtml(p.price)}</span>
               </div>
               <div class="card-actions">
-                <button class="btn btn-secondary" onclick="openPostComments('${p.id}', '${escapeHtml(p.title)}')">💬 မေးရန် (${commentCount})</button>
-                <button class="btn btn-primary" onclick="startEscrowDeal('${p.id}')">🛡️ ကြားခံဖြင့် ဝယ်မည်</button>
+                <button type="button" class="btn btn-secondary" onclick="openPostComments('${p.id}')">💬 မေးရန် (${commentCount})</button>
+                <button type="button" class="btn btn-primary" onclick="startEscrowDeal('${p.id}')">🛡️ ကြားခံဖြင့် ဝယ်မည်</button>
               </div>
               ${adminControls}
             </div>
@@ -815,27 +846,26 @@
       const p = state.posts.find(x => x.id === postId);
       if (!p) return;
       p.verified = !p.verified;
-      saveLocal();
-      await pushToCloud(`ppw_v2/posts/${p.id}`, p);
+      await saveState();
+      pushToCloud(`ppw_v2/posts/${p.id}`, p);
       renderPosts();
     }
 
     async function deletePost(postId) {
       state.posts = state.posts.filter(x => x.id !== postId);
-      saveLocal();
-      if (dbUrl) await fetch(`${dbUrl}/ppw_v2/posts/${postId}.json`, { method: 'DELETE' });
+      await saveState();
+      if (dbUrl) fetch(`${dbUrl}/ppw_v2/posts/${postId}.json`, { method: 'DELETE' }).catch(() => {});
       renderPosts();
       showToast('Post ကို ဖျက်လိုက်ပါပြီ');
     }
 
     // =========================================================================
-    // 6. FAST TEXT & VOICE NOTE RECORDING ENGINE (1-Second Delivery)
+    // 7. FAST TEXT & VOICE NOTE RECORDING ENGINE
     // =========================================================================
     let mediaRecorder = null;
     let audioChunks = [];
     let recTimerInterval = null;
     let recSeconds = 0;
-    let recordingContext = ''; // 'public' or 'modal'
 
     function formatDur(sec) {
       const m = String(Math.floor(sec / 60)).padStart(2, '0');
@@ -850,13 +880,15 @@
       }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
-        mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 24000 }) : new MediaRecorder(stream);
+        let options = {};
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+          options = { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 24000 };
+        }
+        mediaRecorder = new MediaRecorder(stream, options);
         audioChunks = [];
-        recordingContext = ctx;
         recSeconds = 0;
 
-        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+        mediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) audioChunks.push(e.data); };
         mediaRecorder.start();
 
         const prefix = ctx === 'public' ? 'pub' : 'mod';
@@ -930,16 +962,16 @@
 
       if (ctx === 'public') {
         state.publicChat.push(msg);
-        saveLocal();
+        await saveState();
         renderChatMessages('public');
-        await pushToCloud(`ppw_v2/publicChat/${msg.id}`, msg);
+        pushToCloud(`ppw_v2/publicChat/${msg.id}`, msg);
       } else if (activeModalRoomKey) {
         if (!state.roomMessages[activeModalRoomKey]) state.roomMessages[activeModalRoomKey] = [];
         state.roomMessages[activeModalRoomKey].push(msg);
-        saveLocal();
+        await saveState();
         renderChatMessages('modal');
         renderPosts();
-        await pushToCloud(`ppw_v2/roomMessages/${activeModalRoomKey}/${msg.id}`, msg);
+        pushToCloud(`ppw_v2/roomMessages/${activeModalRoomKey}/${msg.id}`, msg);
       }
     }
 
@@ -960,7 +992,7 @@
         const isMine = m.senderId === user.id;
         const contentHtml = m.type === 'voice'
           ? `<div class="voice-player">
-               <button class="play-btn" onclick="playVoice('${m.id}', this)">▶</button>
+               <button type="button" class="play-btn" onclick="playVoice('${m.id}', this)">▶</button>
                <div class="wave-bar"><div id="bar_${m.id}" class="wave-fill"></div></div>
                <span class="voice-dur">${escapeHtml(m.duration || '00:05')}</span>
                <audio id="aud_${m.id}" src="${m.audio}" preload="none"></audio>
@@ -1001,7 +1033,7 @@
     }
 
     // =========================================================================
-    // 7. POST COMMENTS & 3-PARTY LIVE ESCROW SYSTEM
+    // 8. POST COMMENTS & 3-PARTY LIVE ESCROW SYSTEM
     // =========================================================================
     function switchChatView(view) {
       const isPub = view === 'public';
@@ -1012,10 +1044,10 @@
       if (!isPub) renderEscrowRooms();
     }
 
-    function openPostComments(postId, title) {
+    function openPostComments(postId) {
+      const post = state.posts.find(p => p.id === postId);
       activeModalRoomKey = 'comments_' + postId;
-      activeModalType = 'post';
-      document.getElementById('modalChatTitle').textContent = '💬 ' + title;
+      document.getElementById('modalChatTitle').textContent = '💬 ' + (post ? post.title : 'မေးမြန်းခန်း');
       document.getElementById('modalChatSub').textContent = 'Public မေးမြန်းခန်း (စာ / အသံ)';
       document.getElementById('escrowStatusBar').style.display = 'none';
       document.getElementById('chatModal').classList.add('open');
@@ -1057,9 +1089,9 @@
             text: `🛡️ ဖြေးဖြေး ဝယ် ၃ ဦး ကြားခံအခန်း ဖွင့်လှစ်ပြီးပါပြီ။\nဝယ်သူ: ${user.name} (${user.id}) | ရောင်းသူ: ${post.sellerName} (${post.sellerId}) | ကြားခံ Admin: ပိုင်ဇော်ထက်\nတန်ဖိုး: ${post.price} — Admin အတည်ပြုချက် မရမချင်း ငွေကြိုမလွှဲပါနှင့်။`
           }
         ];
-        saveLocal();
-        await pushToCloud(`ppw_v2/escrowRooms/${roomId}`, room);
-        await pushToCloud(`ppw_v2/roomMessages/${roomId}`, state.roomMessages[roomId]);
+        await saveState();
+        pushToCloud(`ppw_v2/escrowRooms/${roomId}`, room);
+        pushToCloud(`ppw_v2/roomMessages/${roomId}`, state.roomMessages[roomId]);
       }
 
       openEscrowRoom(roomId);
@@ -1069,7 +1101,6 @@
       const room = state.escrowRooms.find(r => r.roomId === roomId);
       if (!room) return;
       activeModalRoomKey = roomId;
-      activeModalType = 'escrow';
       document.getElementById('modalChatTitle').textContent = '🛡️ ' + room.postTitle;
       document.getElementById('modalChatSub').textContent = `၃ ဦး ကြားခံခန်း • ${room.price}`;
       document.getElementById('escrowStatusBar').style.display = 'flex';
@@ -1084,8 +1115,8 @@
       if (!room) return;
       room.stage = ((room.stage || 0) + 1) % ESCROW_STAGES.length;
       document.getElementById('escrowStageText').textContent = ESCROW_STAGES[room.stage];
-      saveLocal();
-      await pushToCloud(`ppw_v2/escrowRooms/${room.roomId}`, room);
+      await saveState();
+      pushToCloud(`ppw_v2/escrowRooms/${room.roomId}`, room);
       await dispatchMessage('modal', { type: 'system', text: `📢 ကြားခံအခြေအနေ ပြောင်းလဲမှု: ${ESCROW_STAGES[room.stage]}` });
     }
 
@@ -1118,12 +1149,9 @@
       activeModalRoomKey = '';
     }
 
-    // Initialize
+    // Boot
     updateUserUI();
-    renderPosts();
-    renderChatMessages('public');
-    renderEscrowRooms();
-    pullFromCloud();
+    loadState().then(() => pullFromCloud());
   </script>
 </body>
 </html>
